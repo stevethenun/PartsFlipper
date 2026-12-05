@@ -20,7 +20,7 @@ def login_page(message=''):
 class Hosted(app.Handler):
  def end_headers(self):
   self.send_header('X-Frame-Options','DENY')
-  self.send_header('Referrer-Policy','no-referrer')
+  self.send_header('Referrer-Policy','same-origin')
   self.send_header('Permissions-Policy','camera=(), microphone=(), geolocation=()')
   self.send_header('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
   self.send_header('Strict-Transport-Security','max-age=31536000')
