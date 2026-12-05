@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: parts-flipper
+    runtime: python
+    plan: starter
+    numInstances: 1
+    buildCommand: python -m compileall -q app.py hosted.py
+    startCommand: python hosted.py
+    healthCheckPath: /health
+    disk:
+      name: flipper-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: FLIPPER_USERNAME
+        value: SteveTheNun
+      - key: FLIPPER_PASSWORD
+        sync: false
+      - key: FLIPPER_ORIGIN
+        sync: false
+      - key: FLIPPER_DATA_DIR
+        value: /var/data
+      - key: PYTHON_VERSION
+        value: 3.12.10
