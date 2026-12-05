@@ -1,0 +1,606 @@
+[
+  {
+    "id": "gm-bose",
+    "model": "YUKON|TAHOE|SUBURBAN|SILVERADO 1500|SIERRA 1500",
+    "years": [
+      2003,
+      2006
+    ],
+    "part": "Bose amplifier",
+    "pricekey": "AMPLIFIER/EQUALIZER",
+    "cost": 17.53,
+    "estimate": 85,
+    "shipping": 12,
+    "minutes": 20,
+    "tools": [
+      "Plastic trim tools",
+      "7 mm socket",
+      "8 mm socket",
+      "10 mm socket",
+      "1/4-inch ratchet",
+      "Extension"
+    ],
+    "location": "Under/near center console; location varies.",
+    "check": "Bose option, exact OEM number, dry connectors; bench test.",
+    "query": "2003 2006 Tahoe Yukon Bose amplifier 15054674 OEM"
+  },
+  {
+    "id": "gm-hvac",
+    "model": "YUKON|TAHOE|SUBURBAN",
+    "years": [
+      2003,
+      2006
+    ],
+    "part": "Rear HVAC electronic module",
+    "pricekey": "ELECT MODULE OTHER THAN ECM",
+    "cost": 12.58,
+    "estimate": 60,
+    "shipping": 10,
+    "minutes": 15,
+    "tools": [
+      "Plastic trim tools",
+      "7 mm socket",
+      "8 mm socket",
+      "10 mm socket",
+      "1/4-inch ratchet",
+      "Extension"
+    ],
+    "location": "Rear quarter trim near rear HVAC unit; verify location.",
+    "check": "Match 15185966; not a climate control faceplate.",
+    "query": "GM 15185966 rear HVAC module OEM"
+  },
+  {
+    "id": "exc-console",
+    "model": "EXCURSION",
+    "years": [
+      2000,
+      2005
+    ],
+    "part": "Overhead console",
+    "pricekey": "CONSOLE (ANY)",
+    "cost": 29.14,
+    "estimate": 85,
+    "shipping": 15,
+    "minutes": 15,
+    "tools": [
+      "Plastic trim tools",
+      "Phillips #2",
+      "7 mm socket",
+      "1/4-inch ratchet"
+    ],
+    "location": "Overhead between front seats.",
+    "check": "Display, mounting tabs, exact options; test before listing.",
+    "query": "2000-2005 EXCURSION Overhead console OEM"
+  },
+  {
+    "id": "exc-mirror",
+    "model": "EXCURSION",
+    "years": [
+      2000,
+      2005
+    ],
+    "part": "Auto-dimming interior mirror",
+    "pricekey": "MIRROR INTERIOR",
+    "cost": 9.43,
+    "estimate": 45,
+    "shipping": 12,
+    "minutes": 8,
+    "tools": [
+      "Small Torx set",
+      "Flat screwdriver",
+      "Mirror release tool"
+    ],
+    "location": "Windshield mount.",
+    "check": "Auto-dimming, no leaking LCD or cracked glass; match plug.",
+    "query": "2000-2005 EXCURSION Auto-dimming interior mirror OEM"
+  },
+  {
+    "id": "obs-cup",
+    "model": "FORD F150 PICKUP|F-150|F150|FORD F250 PICKUP|FORD F350 PICKUP",
+    "years": [
+      1992,
+      1996
+    ],
+    "part": "Factory cup holder",
+    "pricekey": "CUP HOLDER",
+    "cost": 7.39,
+    "estimate": 40,
+    "shipping": 9,
+    "minutes": 7,
+    "tools": [
+      "Plastic trim tools",
+      "Phillips #2",
+      "7 mm socket",
+      "1/4-inch ratchet"
+    ],
+    "location": "Dash or console depending on trim.",
+    "check": "Match color and style; hinges and tabs intact.",
+    "query": "1992-1996 FORD F150 PICKUP Factory cup holder OEM"
+  },
+  {
+    "id": "obs-bezel",
+    "model": "FORD F150 PICKUP|F-150|F150|FORD F250 PICKUP|FORD F350 PICKUP",
+    "years": [
+      1992,
+      1996
+    ],
+    "part": "Dash bezel",
+    "pricekey": "BEZEL",
+    "cost": 10.13,
+    "estimate": 35,
+    "shipping": 13,
+    "minutes": 12,
+    "tools": [
+      "Plastic trim tools",
+      "Phillips #2",
+      "7 mm socket",
+      "1/4-inch ratchet"
+    ],
+    "location": "Around instrument/radio opening.",
+    "check": "No cracks, compare color, mounting clips.",
+    "query": "1992-1996 FORD F150 PICKUP Dash bezel OEM"
+  },
+  {
+    "id": "saab-tail",
+    "model": "SAAB 9-3|9-3",
+    "years": [
+      2008,
+      2011
+    ],
+    "part": "Ice Block tail lamp (one piece)",
+    "pricekey": "TAILLIGHT",
+    "cost": 28.85,
+    "estimate": 65,
+    "shipping": 15,
+    "minutes": 12,
+    "tools": [
+      "8 mm deep socket",
+      "10 mm deep socket",
+      "Ratchet",
+      "Extension",
+      "Trim clip pliers"
+    ],
+    "location": "Inside trunk behind side trim.",
+    "check": "Exact lens design and inner/outer side; no cracks. Each piece priced separately.",
+    "query": "2008 2011 Saab 9-3 ice block left tail light OEM"
+  },
+  {
+    "id": "saab-cup",
+    "model": "SAAB 9-3|9-3",
+    "years": [
+      2003,
+      2011
+    ],
+    "part": "Retractable dash cup holder",
+    "pricekey": "CUP HOLDER",
+    "cost": 7.39,
+    "estimate": 40,
+    "shipping": 9,
+    "minutes": 10,
+    "tools": [
+      "Plastic trim tools",
+      "Phillips #2",
+      "7 mm socket",
+      "1/4-inch ratchet"
+    ],
+    "location": "Center dashboard.",
+    "check": "Cycle mechanism; no broken arms.",
+    "query": "2003-2011 SAAB 9-3 Retractable dash cup holder OEM"
+  },
+  {
+    "id": "srx-hid",
+    "model": "SRX",
+    "years": [
+      2010,
+      2016
+    ],
+    "part": "Factory HID headlamp (one)",
+    "pricekey": "HEADLAMP HID",
+    "cost": 54.56,
+    "estimate": 175,
+    "shipping": 30,
+    "minutes": 40,
+    "tools": [
+      "7 mm socket",
+      "8 mm socket",
+      "10 mm socket",
+      "13 mm socket",
+      "T20\u2013T30 Torx",
+      "Ratchet",
+      "Extension",
+      "Trim clip pliers"
+    ],
+    "location": "Front bumper cover may need loosening.",
+    "check": "HID not halogen; verify side and adaptive option; dry, tabs and ballast intact.",
+    "query": "2010-2016 SRX Factory HID headlamp (one) OEM"
+  },
+  {
+    "id": "f150-pedal",
+    "model": "FORD F150 PICKUP|F-150|F150",
+    "years": [
+      2009,
+      2010
+    ],
+    "part": "Pedal adjustment/dimmer switch",
+    "pricekey": "SWITCH-MULTI",
+    "cost": 13.8,
+    "estimate": 45,
+    "shipping": 8,
+    "minutes": 8,
+    "tools": [
+      "Plastic trim tools",
+      "Phillips #2",
+      "7 mm socket",
+      "1/4-inch ratchet"
+    ],
+    "location": "Left dash near steering wheel.",
+    "check": "Exact part number and switch options.",
+    "query": "2009 2010 Ford F150 pedal adjustment dimmer switch OEM"
+  },
+  {
+    "id": "f150-brake",
+    "model": "FORD F150 PICKUP|F-150|F150",
+    "years": [
+      2009,
+      2014
+    ],
+    "part": "Factory trailer brake controller",
+    "pricekey": "ELECT MODULE OTHER THAN ECM",
+    "cost": 12.58,
+    "estimate": 55,
+    "shipping": 10,
+    "minutes": 12,
+    "tools": [
+      "Plastic trim tools",
+      "7 mm socket",
+      "8 mm socket",
+      "10 mm socket",
+      "1/4-inch ratchet",
+      "Extension"
+    ],
+    "location": "Dash switch bank.",
+    "check": "Verify original controller and connector; programming may be required.",
+    "query": "2009-2014 FORD F150 PICKUP Factory trailer brake controller OEM"
+  },
+  {
+    "id": "honda-head",
+    "model": "ODYSSEY",
+    "years": [
+      2005,
+      2010
+    ],
+    "part": "Wireless DVD headphones",
+    "pricekey": "HEADPHONES",
+    "cost": 7.37,
+    "estimate": 30,
+    "shipping": 8,
+    "minutes": 2,
+    "tools": [
+      "None"
+    ],
+    "location": "Seat pockets and rear storage.",
+    "check": "Battery corrosion, complete, exact compatible model.",
+    "query": "2005-2010 ODYSSEY Wireless DVD headphones OEM"
+  },
+  {
+    "id": "fox-ash",
+    "model": "MUSTANG",
+    "years": [
+      1987,
+      1993
+    ],
+    "part": "Ashtray assembly",
+    "pricekey": "ASH TRAY",
+    "cost": 7.39,
+    "estimate": 40,
+    "shipping": 9,
+    "minutes": 8,
+    "tools": [
+      "Plastic trim tools",
+      "Phillips #2",
+      "7 mm socket",
+      "1/4-inch ratchet"
+    ],
+    "location": "Center console.",
+    "check": "Hinge, spring, color, no broken plastics.",
+    "query": "1987-1993 MUSTANG Ashtray assembly OEM"
+  },
+  {
+    "id": "fox-lid",
+    "model": "MUSTANG",
+    "years": [
+      1987,
+      1993
+    ],
+    "part": "Console lid",
+    "pricekey": "CONSOLE LID",
+    "cost": 15.98,
+    "estimate": 60,
+    "shipping": 12,
+    "minutes": 10,
+    "tools": [
+      "Plastic trim tools",
+      "Phillips #2",
+      "7 mm socket",
+      "1/4-inch ratchet"
+    ],
+    "location": "Center console armrest.",
+    "check": "Hinge and latch intact; no tears.",
+    "query": "1987-1993 MUSTANG Console lid OEM"
+  },
+  {
+    "id": "fox-vent",
+    "model": "MUSTANG",
+    "years": [
+      1987,
+      1993
+    ],
+    "part": "Interior vent",
+    "pricekey": "VENT (INTERIOR)",
+    "cost": 2.95,
+    "estimate": 25,
+    "shipping": 7,
+    "minutes": 5,
+    "tools": [
+      "Plastic trim tools",
+      "Phillips #2",
+      "7 mm socket",
+      "1/4-inch ratchet"
+    ],
+    "location": "Dashboard.",
+    "check": "Louvers and pivots intact.",
+    "query": "1987-1993 MUSTANG Interior vent OEM"
+  },
+  {
+    "id": "rsx-hvac",
+    "model": "RSX|ACURA RSX",
+    "years": [
+      2002,
+      2006
+    ],
+    "part": "Climate control",
+    "pricekey": "TEMPERATURE CONTROL",
+    "cost": 25.32,
+    "estimate": 75,
+    "shipping": 12,
+    "minutes": 15,
+    "tools": [
+      "Plastic trim tools",
+      "7 mm socket",
+      "8 mm socket",
+      "10 mm socket",
+      "1/4-inch ratchet",
+      "Extension"
+    ],
+    "location": "Center dashboard.",
+    "check": "Exact trim and connector; no damaged buttons.",
+    "query": "2002-2006 RSX Climate control OEM"
+  },
+  {
+    "id": "sub-clock",
+    "model": "IMPREZA|FORESTER",
+    "years": [
+      2002,
+      2007
+    ],
+    "part": "Dashboard clock",
+    "pricekey": "CLOCK",
+    "cost": 8.86,
+    "estimate": 40,
+    "shipping": 8,
+    "minutes": 8,
+    "tools": [
+      "Plastic trim tools",
+      "Phillips #2",
+      "7 mm socket",
+      "1/4-inch ratchet"
+    ],
+    "location": "Upper dashboard.",
+    "check": "Match part number; test display.",
+    "query": "2002-2007 IMPREZA Dashboard clock OEM"
+  },
+  {
+    "id": "sub-cup",
+    "model": "IMPREZA|FORESTER",
+    "years": [
+      2002,
+      2007
+    ],
+    "part": "Retractable cup holder",
+    "pricekey": "CUP HOLDER",
+    "cost": 7.39,
+    "estimate": 40,
+    "shipping": 9,
+    "minutes": 8,
+    "tools": [
+      "Plastic trim tools",
+      "Phillips #2",
+      "7 mm socket",
+      "1/4-inch ratchet"
+    ],
+    "location": "Center dashboard or console.",
+    "check": "Mechanism and color match.",
+    "query": "2002-2007 IMPREZA Retractable cup holder OEM"
+  },
+  {
+    "id": "sub-cover",
+    "model": "FORESTER|IMPREZA|OUTBACK",
+    "years": [
+      2002,
+      2008
+    ],
+    "part": "Cargo cover",
+    "pricekey": "CARGO COVER",
+    "cost": 17.16,
+    "estimate": 75,
+    "shipping": 24,
+    "minutes": 5,
+    "tools": [
+      "None"
+    ],
+    "location": "Rear cargo bay.",
+    "check": "Both ends and spring work; measure shipping length.",
+    "query": "2002-2008 FORESTER Cargo cover OEM"
+  },
+  {
+    "id": "lex-audio",
+    "model": "GS300|GS400|GS430|LS400|LS430",
+    "years": [
+      1998,
+      2006
+    ],
+    "part": "Premium audio amplifier",
+    "pricekey": "AMPLIFIER/EQUALIZER",
+    "cost": 17.53,
+    "estimate": 80,
+    "shipping": 13,
+    "minutes": 20,
+    "tools": [
+      "Plastic trim tools",
+      "7 mm socket",
+      "8 mm socket",
+      "10 mm socket",
+      "1/4-inch ratchet",
+      "Extension"
+    ],
+    "location": "Trunk or under seat depending on package.",
+    "check": "Exact part number and premium audio option; no water damage.",
+    "query": "1998-2006 GS300 Premium audio amplifier OEM"
+  },
+  {
+    "id": "bmw-audio",
+    "model": "BMW 328I|BMW 335I|BMW 330I|328I|335I|330I",
+    "years": [
+      2006,
+      2013
+    ],
+    "part": "Premium audio amplifier",
+    "pricekey": "AMPLIFIER/EQUALIZER",
+    "cost": 17.53,
+    "estimate": 90,
+    "shipping": 13,
+    "minutes": 20,
+    "tools": [
+      "Plastic trim tools",
+      "7 mm socket",
+      "8 mm socket",
+      "10 mm socket",
+      "1/4-inch ratchet",
+      "Extension"
+    ],
+    "location": "Trunk side trim, package dependent.",
+    "check": "Exact part number; coding and water damage risk.",
+    "query": "2006-2013 BMW 328I Premium audio amplifier OEM"
+  },
+  {
+    "id": "jeep-bezel",
+    "model": "GRAND CHEROKEE",
+    "years": [
+      1993,
+      2004
+    ],
+    "part": "Interior dash bezel",
+    "pricekey": "BEZEL",
+    "cost": 10.13,
+    "estimate": 40,
+    "shipping": 12,
+    "minutes": 10,
+    "tools": [
+      "Plastic trim tools",
+      "Phillips #2",
+      "7 mm socket",
+      "1/4-inch ratchet"
+    ],
+    "location": "Center dashboard.",
+    "check": "Exact generation, color, tabs.",
+    "query": "1993-2004 GRAND CHEROKEE Interior dash bezel OEM"
+  },
+  {
+    "id": "gm-switch",
+    "model": "SILVERADO 1500|SIERRA 1500|YUKON|TAHOE|SUBURBAN",
+    "years": [
+      2003,
+      2006
+    ],
+    "part": "Driver window master switch",
+    "pricekey": "SWITCH-MULTI",
+    "cost": 13.8,
+    "estimate": 55,
+    "shipping": 10,
+    "minutes": 10,
+    "tools": [
+      "Plastic trim tools",
+      "Phillips #2",
+      "7 mm socket",
+      "1/4-inch ratchet"
+    ],
+    "location": "Driver door armrest.",
+    "check": "Exact connector, memory/power mirror options; bench test.",
+    "query": "2003-2006 SILVERADO 1500 Driver window master switch OEM"
+  },
+  {
+    "id": "honda-cover",
+    "model": "CR-V|CRV",
+    "years": [
+      2002,
+      2006
+    ],
+    "part": "Cargo cover",
+    "pricekey": "CARGO COVER",
+    "cost": 17.16,
+    "estimate": 70,
+    "shipping": 24,
+    "minutes": 5,
+    "tools": [
+      "None"
+    ],
+    "location": "Rear cargo bay.",
+    "check": "Complete end caps and retraction; measure box.",
+    "query": "2002-2006 CR-V Cargo cover OEM"
+  },
+  {
+    "id": "volvo-audio",
+    "model": "VOLVO 70 SERIES|VOLVO 60 SERIES|V70|S60|XC70",
+    "years": [
+      2001,
+      2007
+    ],
+    "part": "Premium amplifier",
+    "pricekey": "AMPLIFIER/EQUALIZER",
+    "cost": 17.53,
+    "estimate": 65,
+    "shipping": 13,
+    "minutes": 25,
+    "tools": [
+      "Plastic trim tools",
+      "7 mm socket",
+      "8 mm socket",
+      "10 mm socket",
+      "1/4-inch ratchet",
+      "Extension"
+    ],
+    "location": "Under seat or cargo area, package dependent.",
+    "check": "Exact part number, connectors; verify option.",
+    "query": "2001-2007 VOLVO 70 SERIES Premium amplifier OEM"
+  },
+  {
+    "id": "generic-manual",
+    "model": "*",
+    "years": [
+      1980,
+      2026
+    ],
+    "part": "Original owner manual set",
+    "pricekey": "OWNER MANUAL",
+    "cost": 2.78,
+    "estimate": 20,
+    "shipping": 6,
+    "minutes": 2,
+    "tools": [
+      "None"
+    ],
+    "location": "Glove box or seat pockets.",
+    "check": "Complete matching year and model; avoid common low-value sets.",
+    "query": "1980-2026 * Original owner manual set OEM"
+  }
+]
