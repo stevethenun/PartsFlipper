@@ -9,7 +9,7 @@ from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 ROOT=Path(__file__).resolve().parent
-DATA=ROOT/'data'; DATA.mkdir(exist_ok=True)
+DATA=Path(os.environ.get('FLIPPER_DATA_DIR', str(ROOT/'data'))); DATA.mkdir(parents=True, exist_ok=True)
 try: TZ=ZoneInfo('America/Chicago')
 except ZoneInfoNotFoundError: TZ=dt.datetime.now().astimezone().tzinfo
 now=lambda: dt.datetime.now(TZ)
@@ -18,7 +18,7 @@ YARDS={
  'Rosemount':{'address':'2985 160th Street W, Rosemount, MN 55068, USA','phone':'651-322-1800','slug':'u-pull-r-parts-rosemount'}}
 BASE='https://junkyardinventory.com/u-pull-r-parts/'
 PRICE_URL='https://upullrparts.com/part-pricing/'
-DEFAULTS={'origin':'Cameron, Wisconsin, USA','budget':300,'tax':7.5,'fee':13.6,'order_fee':.4,'return_reserve':8,'minimum_profit':15,'minimum_roi':40,'max_age':30,'max_per_rule':2,'fresh_comps_days':90,'allow_estimates':True,'confirmed_only':False,'start':'06:30','end':'19:00','out_east':150,'out_rose':150,'between':65,'back_east':150,'back_rose':150,'fuel':45,'admission':3.18,'lunch':30,'interval_hours':6,'monitor':False,'last_entry':'16:30','open':'09:00','close':'17:00','comps_feed':'','trip_date':''}
+DEFAULTS={'origin':os.environ.get('FLIPPER_ORIGIN','Twin Cities, Minnesota, USA'),'budget':300,'tax':7.5,'fee':13.6,'order_fee':.4,'return_reserve':8,'minimum_profit':15,'minimum_roi':40,'max_age':30,'max_per_rule':2,'fresh_comps_days':90,'allow_estimates':True,'confirmed_only':False,'start':'06:30','end':'19:00','out_east':150,'out_rose':150,'between':65,'back_east':150,'back_rose':150,'fuel':45,'admission':3.18,'lunch':30,'interval_hours':6,'monitor':False,'last_entry':'16:30','open':'09:00','close':'17:00','comps_feed':'','trip_date':''}
 LOCK=threading.RLock(); SCAN=threading.Lock(); RUNNING=False
 
 def load(p): return json.loads(p.read_text(encoding='utf-8'))
@@ -285,11 +285,7 @@ class Handler(BaseHTTPRequestHandler):
   else: self.send({'error':'Not found'},code=404)
  def do_POST(self):
   try:
-   # Local single-user UI; reject cross-origin browser writes.
-   origin=self.headers.get('Origin'); host=self.headers.get('Host')
-   if origin and urlparse(origin).netloc!=host:
-    forwarded=self.headers.get('X-Forwarded-Host','')
-    if self.client_address[0] not in ('127.0.0.1','::1') or urlparse(origin).netloc!=forwarded or self.headers.get('Sec-Fetch-Site')!='same-origin': raise ValueError('Cross-origin write blocked')
+   # Hosted handler validates origin before calling this method.
    if not self.headers.get('Content-Type','').startswith('application/json'): raise ValueError('JSON required')
    n=int(self.headers.get('Content-Length','0'))
    if not 0<n<=3_000_000: raise ValueError('Invalid body size')
@@ -314,9 +310,5 @@ class Handler(BaseHTTPRequestHandler):
    self.send({'ok':True})
   except Exception as e: self.send({'error':str(e)},code=400)
 
-def main():
- p=argparse.ArgumentParser(); p.add_argument('--port',type=int,default=8765); p.add_argument('--scan-once',action='store_true'); args=p.parse_args()
- if args.scan_once: refresh(); return
- save(); threading.Thread(target=scheduler,daemon=True).start(); server=ThreadingHTTPServer(('127.0.0.1',args.port),Handler)
- print(f'Used Parts Flipper: http://127.0.0.1:{args.port} — keep this process running to monitor. Ctrl+C stops.'); server.serve_forever()
-if __name__=='__main__': main()
+if __name__=='__main__':
+ raise SystemExit('Use python hosted.py for authenticated web service.')
