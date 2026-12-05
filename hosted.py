@@ -1,5 +1,5 @@
-"""Single-owner HTTPS deployment; TLS is terminated by the hosting provider."""
-import os, secrets, time, threading, json, html
+"""Multi-user HTTPS deployment; TLS is terminated by the hosting provider."""
+import os, secrets, time, threading, json, html, hashlib, re, csv, io, copy
 from collections import deque
 from http.cookies import SimpleCookie, CookieError
 from urllib.parse import urlparse, parse_qs
@@ -10,9 +10,55 @@ USERNAME = os.environ.get('FLIPPER_USERNAME', 'SteveTheNun')
 PASSWORD = os.environ.get('FLIPPER_PASSWORD', '')
 PUBLIC_URL = os.environ.get('RENDER_EXTERNAL_URL', os.environ.get('FLIPPER_PUBLIC_URL','')).rstrip('/')
 TTL = 7 * 24 * 3600
-SESSIONS = {}; ATTEMPTS = deque(); AUTH_LOCK = threading.Lock()
+SESSIONS = {}; ATTEMPTS = deque(); AUTH_LOCK = app.LOCK
 COOKIE = '__Host-flipper_session'
 LOGIN = '''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101718"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><title>Parts Flipper | Sign in</title><style>*{box-sizing:border-box}body{margin:0;background:#101718;color:#e8edeb;font:16px/1.5 system-ui;min-height:100dvh;display:grid;place-items:center;padding:24px}main{width:min(100%,410px);background:#192325;border:1px solid #344543;border-radius:24px;padding:28px}img{width:64px;height:64px;border-radius:16px}h1{font-size:30px;margin:12px 0 0}p{color:#a4b4b0}label{display:block;margin:18px 0 6px}input,button{font:inherit;width:100%;padding:14px;border-radius:12px}input{background:#101718;color:#fff;border:1px solid #4c615a}button{background:#a5e6a2;color:#102219;border:0;font-weight:750;margin-top:24px}.err{color:#ffaba5}small{color:#a4b4b0}</style></head><body><main><img src="/apple-touch-icon.png" alt=""><h1>Parts Flipper</h1><p>Private sourcing dashboard · Twin Cities</p><form method="post" action="/login"><label for="u">Username</label><input id="u" name="username" autocomplete="username" autocapitalize="none" required maxlength="128"><label for="p">Password</label><input id="p" type="password" name="password" autocomplete="current-password" required maxlength="512"><div class="err" role="alert">{message}</div><button>Sign in</button></form><p><small>Find it. Pull it. Flip it.</small></p></main></body></html>'''
+
+# Keep the existing owner state untouched. Friend profiles live on the same persistent disk.
+ACCOUNTS_FILE = app.DATA/'accounts.json'
+ACCOUNTS = app.load(ACCOUNTS_FILE) if ACCOUNTS_FILE.exists() else {}
+OWNER = USERNAME.casefold()
+GLOBAL_KEYS = {'monitor','interval_hours','comps_feed'}
+
+def save_accounts():
+ tmp=ACCOUNTS_FILE.with_suffix('.tmp')
+ tmp.write_text(json.dumps(ACCOUNTS,indent=2),encoding='utf-8'); os.chmod(tmp,0o600); tmp.replace(ACCOUNTS_FILE)
+
+def password_hash(password,salt=None):
+ salt=salt or secrets.token_hex(16)
+ return salt, hashlib.pbkdf2_hmac('sha256',password.encode(),bytes.fromhex(salt),600000).hex()
+
+def new_profile():
+ return {'settings':{**app.DEFAULTS,'origin':'Twin Cities, Minnesota, USA','monitor':False,'comps_feed':''},'picks':{},'ledger':[],'comps':[]}
+
+def merged_state(user):
+ if user==OWNER: return app.STATE
+ profile=ACCOUNTS[user]['profile']; shared=app.STATE
+ settings={**profile['settings'],'monitor':shared['settings']['monitor'],'interval_hours':shared['settings']['interval_hours'],'comps_feed':''}
+ # Private comps can augment or replace shared listing evidence for this user only.
+ def key(r): return (r['rule_id'],r['url'].split('?')[0].rstrip('/')) if r['url'] else (r['rule_id'],r['sold_date'],r['price'],r['notes'])
+ comps={key(r):r for r in shared['comps']}
+ comps.update({key(r):r for r in profile['comps']})
+ return {**shared,'settings':settings,'picks':profile['picks'],'ledger':profile['ledger'],'comps':list(comps.values()),'log':[]}
+
+def revoke(user):
+ for token,session in list(SESSIONS.items()):
+  if session[0]==user: SESSIONS.pop(token,None)
+
+def account_html(user,message='',issued=''):
+ e=html.escape
+ form=lambda action,body: '<form method="post" action="/account"><input type="hidden" name="action" value="'+action+'">'+body+'</form>'
+ content='<p><a href="/">← Dashboard</a></p><h1>Account settings</h1><p>Signed in as '+e(USERNAME if user==OWNER else ACCOUNTS[user]['name'])+'</p><p role="status">'+e(message)+'</p>'
+ if issued: content+='<p>One-time display: copy this password and share privately.</p><input readonly value="'+e(issued,quote=True)+'" onclick="this.select()">'
+ if user==OWNER:
+  content+='<h2>Invite a friend</h2>'+form('create','<label>Username<input name="username" required maxlength="32" pattern="[A-Za-z0-9_.-]{3,32}"></label><button>Create account &amp; generate password</button>')+'<h2>Friends</h2>'
+  for k,a in sorted(ACCOUNTS.items()):
+   hidden='<input type="hidden" name="username" value="'+e(k,quote=True)+'">'
+   content+='<section><strong>'+e(a['name'])+'</strong> · '+('Disabled' if a['disabled'] else 'Active')+form('reset',hidden+'<button>Reset password</button>')+form('toggle',hidden+'<button>'+('Enable account' if a['disabled'] else 'Disable account')+'</button>')+'</section>'
+  content+='<p>Owner password is managed in Render environment variables. Friend accounts and their data persist across deployments.</p>'
+ else:
+  content+='<h2>Change password</h2>'+form('change','<label>Current password<input type="password" name="current" autocomplete="current-password" required maxlength="512"></label><label>New password (12+ characters)<input type="password" name="new" autocomplete="new-password" minlength="12" maxlength="512" required></label><button>Change password</button>')
+ return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Parts Flipper accounts</title><style>*{box-sizing:border-box}body{background:#101718;color:#e8edeb;font:16px/1.5 system-ui;max-width:600px;padding:20px;margin:auto}a{color:#a5e6a2}section{border:1px solid #344543;padding:16px;border-radius:12px;margin:12px 0}input,button{font:inherit;width:100%;padding:12px;border-radius:10px;margin:8px 0}input{background:#192325;color:white;border:1px solid #52665e}button{background:#a5e6a2;color:#102219;border:0;font-weight:700}</style></head><body>'+content+'</body></html>'
 
 def login_page(message=''):
  return LOGIN.replace('{message}',html.escape(message))
@@ -29,8 +75,13 @@ class Hosted(app.Handler):
   try:
    c=SimpleCookie(); c.load(self.headers.get('Cookie','')); return c[COOKIE].value if COOKIE in c else ''
   except CookieError: return ''
- def authenticated(self):
-  with AUTH_LOCK: return bool(self.token() and SESSIONS.get(self.token(),0)>time.time())
+ def user(self):
+  with AUTH_LOCK:
+   session=SESSIONS.get(self.token())
+   if not session or session[1]<=time.time(): return None
+   user=session[0]
+   return user if user==OWNER or (user in ACCOUNTS and not ACCOUNTS[user]['disabled']) else None
+ def authenticated(self): return self.user() is not None
  def redirect(self,url,cookie=None):
   self.send_response(303); self.send_header('Location',url); self.send_header('Cache-Control','no-store'); self.send_header('Content-Length','0')
   if cookie: self.send_header('Set-Cookie',cookie)
@@ -51,6 +102,13 @@ class Hosted(app.Handler):
   if not self.authenticated():
    if path.startswith('/api/'): return self.send({'error':'Sign in required'},code=401)
    return self.redirect('/login')
+  with AUTH_LOCK:
+   user=self.user()
+   if user is None: return self.redirect('/login')
+   if path=='/account': return self.send(account_html(user),'text/html; charset=utf-8')
+   if path in ('/api/state','/api/export'):
+    data=app.view(merged_state(user)); data['account']={'username':USERNAME if user==OWNER else ACCOUNTS[user]['name'],'owner':user==OWNER}
+    return self.send(data,filename='flipper-snapshot.json' if path=='/api/export' else None)
   return super().do_GET()
  def do_POST(self):
   path=urlparse(self.path).path
@@ -67,19 +125,84 @@ class Hosted(app.Handler):
     ATTEMPTS.append(stamp)
    try: f=parse_qs(self.rfile.read(n).decode('utf-8')); u=f.get('username',[''])[0]; p=f.get('password',[''])[0]
    except (UnicodeError,ValueError): return self.send(login_page('Invalid sign-in.'),'text/html; charset=utf-8',400)
-   match_u=secrets.compare_digest(u.encode(),USERNAME.encode()); match_p=secrets.compare_digest(p.encode(),PASSWORD.encode())
-   if not (PASSWORD and match_u and match_p): return self.send(login_page('Incorrect username or password.'),'text/html; charset=utf-8',401)
-   token=secrets.token_urlsafe(32)
+   user=u.strip().casefold()
    with AUTH_LOCK:
+    a=ACCOUNTS.get(user)
+    if user==OWNER: valid=bool(PASSWORD and secrets.compare_digest(p.encode(),PASSWORD.encode()))
+    else:
+     _,hashed=password_hash(p,a['salt'] if a else '0'*32)
+     valid=bool(a and not a['disabled'] and secrets.compare_digest(hashed,a['hash']))
+    if not valid: return self.send(login_page('Incorrect username or password.'),'text/html; charset=utf-8',401)
+    token=secrets.token_urlsafe(32)
     for k in list(SESSIONS):
-     if SESSIONS[k]<time.time(): SESSIONS.pop(k,None)
-    SESSIONS.pop(self.token(),None); SESSIONS[token]=time.time()+TTL
+     if SESSIONS[k][1]<time.time(): SESSIONS.pop(k,None)
+    SESSIONS.pop(self.token(),None); SESSIONS[token]=(user,time.time()+TTL)
    return self.redirect('/',self.cookie(token,TTL))
   if not self.authenticated(): return self.send({'error':'Sign in required'},code=401)
   if path=='/logout':
    with AUTH_LOCK: SESSIONS.pop(self.token(),None)
    return self.redirect('/login',self.cookie('',0))
-  return super().do_POST()
+  with AUTH_LOCK:
+   user=self.user()
+   if user is None: return self.send({'error':'Sign in required'},code=401)
+   if path=='/account': return self.account_post(user)
+   if user==OWNER: return super().do_POST()
+   if path=='/api/refresh': return self.send({'error':'The owner controls the shared scanner.'},code=403)
+   return self.friend_post(user,path)
+ def account_post(self,user):
+  try:
+   if not self.headers.get('Content-Type','').startswith('application/x-www-form-urlencoded'): raise ValueError('Form required')
+   n=int(self.headers.get('Content-Length','0'))
+   if not 0<n<=8192: raise ValueError('Invalid form size')
+   f={k:v[0] for k,v in parse_qs(self.rfile.read(n).decode()).items()}; action=f.get('action'); k=f.get('username','').strip().casefold(); issued=''
+   if user==OWNER and action in ('create','reset','toggle'):
+    if action=='create':
+     name=f.get('username','').strip()
+     if not re.fullmatch(r'[A-Za-z0-9_.-]{3,32}',name) or k==OWNER or k in ACCOUNTS: raise ValueError('Choose a unique username, 3–32 letters, digits, dots, underscores or hyphens.')
+     if len(ACCOUNTS)>=100: raise ValueError('Account limit reached')
+     issued=secrets.token_urlsafe(18); salt,h=password_hash(issued); ACCOUNTS[k]={'name':name,'salt':salt,'hash':h,'disabled':False,'profile':new_profile()}
+    elif k not in ACCOUNTS: raise ValueError('Unknown friend')
+    elif action=='reset':
+     issued=secrets.token_urlsafe(18); ACCOUNTS[k]['salt'],ACCOUNTS[k]['hash']=password_hash(issued); revoke(k)
+    else: ACCOUNTS[k]['disabled']=not ACCOUNTS[k]['disabled']; revoke(k)
+   elif user!=OWNER and action=='change':
+    a=ACCOUNTS[user]; new=f.get('new',''); _,old=password_hash(f.get('current',''),a['salt'])
+    if not secrets.compare_digest(old,a['hash']): raise ValueError('Current password is incorrect')
+    if not 12<=len(new)<=512: raise ValueError('New password must be 12–512 characters')
+    a['salt'],a['hash']=password_hash(new); revoke(user); save_accounts(); return self.redirect('/login',self.cookie('',0))
+   else: return self.send({'error':'Not allowed'},code=403)
+   save_accounts(); return self.send(account_html(user,'Saved.',issued),'text/html; charset=utf-8')
+  except (ValueError,KeyError,UnicodeError) as e: return self.send(account_html(user,str(e)),'text/html; charset=utf-8',400)
+ def friend_post(self,user,path):
+  try:
+   if not self.headers.get('Content-Type','').startswith('application/json'): raise ValueError('JSON required')
+   n=int(self.headers.get('Content-Length','0'))
+   if not 0<n<=3_000_000: raise ValueError('Invalid body size')
+   p=json.loads(self.rfile.read(n)); profile=copy.deepcopy(ACCOUNTS[user]['profile'])
+   if path=='/api/settings':
+    if GLOBAL_KEYS.intersection(p): return self.send({'error':'Shared scanner settings are owner-only'},code=403)
+    profile['settings']=app.validated_settings(p,profile['settings'])
+   elif path=='/api/pick':
+    if p['status'] not in ('','found','purchased','skip'): raise ValueError('Unknown status')
+    state=merged_state(user)
+    if p['id'] not in {o['id'] for o in app.opportunities(state['settings'],state)}: raise ValueError('Unknown opportunity')
+    profile['picks'][p['id']]=p['status']
+   elif path=='/api/ledger':
+    row={'date':app.iso_date(p['date']),'part':str(p['part'])[:300]}
+    for k in ('cost','sale','shipping','fees','other'): row[k]=app.valid_number(p.get(k,0),0,100000)
+    row['profit']=round(row['sale']-row['cost']-row['shipping']-row['fees']-row['other'],2); profile['ledger'].append(row)
+   elif path=='/api/comps':
+    if 'csv' in p:
+     reader=csv.DictReader(io.StringIO(p['csv'].lstrip('\ufeff')))
+     if not {'rule_id','sold_date','price','status','url'}<=set(reader.fieldnames or []): raise ValueError('Required columns: rule_id,sold_date,price,status,url')
+     rows=[app.normalize_comp(r) for r in reader]
+    else: rows=[app.normalize_comp(p)]
+    if not rows: raise ValueError('Empty import')
+    key=lambda r:(r['rule_id'],r['url'].split('?')[0].rstrip('/')) if r['url'] else (r['rule_id'],r['sold_date'],r['price'],r['notes'])
+    comps={key(r):r for r in profile['comps']}; comps.update({key(r):r for r in rows}); profile['comps']=list(comps.values())
+   else: return self.send({'error':'Not found'},code=404)
+   ACCOUNTS[user]['profile']=profile; save_accounts(); return self.send({'ok':True})
+  except (ValueError,KeyError,TypeError,AttributeError) as e: return self.send({'error':str(e)},code=400)
 
 def main():
  if len(PASSWORD)<12: raise SystemExit('Set FLIPPER_PASSWORD to a unique password at least 12 characters long.')

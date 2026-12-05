@@ -185,28 +185,29 @@ def match(v,r):
 def sold_link(q): return 'https://www.ebay.com/sch/i.html?'+urlencode({'_nkw':q,'LH_Sold':1,'LH_Complete':1,'_sop':13})
 def age(date,day): return (day-dt.date.fromisoformat(date)).days
 
-def opportunities(s):
+def opportunities(s, state=None):
+ state=STATE if state is None else state
  # Dates are anchored to current trip date, never count future observations.
  day=dt.date.fromisoformat(s['trip_date']) if s['trip_date'] else now().date()
  result=[]
- for v in STATE['vehicles']:
+ for v in state['vehicles']:
   days=age(v['added'],day)
   if days<0 or days>s['max_age']: continue
   for r in RULES:
    if not match(v,r): continue
-   comps=[c for c in STATE['comps'] if c['rule_id']==r['id'] and 0<=age(c['sold_date'],day)<=s['fresh_comps_days']]
+   comps=[c for c in state['comps'] if c['rule_id']==r['id'] and 0<=age(c['sold_date'],day)<=s['fresh_comps_days']]
    confirmed=[c for c in comps if c['status']=='confirmed']; displayed=[c for c in comps if c['status']=='displayed']; usable=confirmed or displayed
    if usable:
     median=statistics.median(c['price'] for c in usable); sale=round(median*(.95 if len(confirmed)>=3 else .85 if confirmed else .8),2); evidence='Confirmed' if confirmed else 'Displayed sale'; confidence=1 if len(confirmed)>=3 else .82 if confirmed else .60
    else: sale=r['estimate']; evidence='Estimate only'; confidence=.35
    if s['confirmed_only'] and not confirmed: continue
    if not s['allow_estimates'] and not usable: continue
-   cost=STATE['prices'].get(r['pricekey'],r['cost']); landed=round(cost*(1+s['tax']/100),2); fee=round(sale*s['fee']/100+s['order_fee'],2); reserve=round(sale*s['return_reserve']/100,2)
+   cost=state['prices'].get(r['pricekey'],r['cost']); landed=round(cost*(1+s['tax']/100),2); fee=round(sale*s['fee']/100+s['order_fee'],2); reserve=round(sale*s['return_reserve']/100,2)
    profit=round(sale-landed-r['shipping']-fee-reserve,2); roi=round(100*profit/landed,1)
    score=round(profit/max(5,r['minutes'])*confidence*(1+max(0,7-days)*.04),3)
    ident=v['yard']+'|'+v['vin']+'|'+r['id']; query=r['query'] if r['model']!='*' else f"{v['year']} {v['model']} owner manual OEM"
-   picked=STATE['picks'].get(ident,'')
-   result.append(dict(id=ident,rule_id=r['id'],yard=v['yard'],vehicle=f"{v['year']} {v['model']}",vin=v['vin'],row=v['row'],color=v['color'],added=v['added'],age=days,part=r['part'],cost=cost,landed=round(landed,2),sale=sale,shipping=r['shipping'],fees=round(fee,2),reserve=round(reserve,2),profit=profit,roi=roi,score=score,minutes=r['minutes'],tools=r['tools'],location=r['location'],check=r['check'],evidence=evidence,comps=sorted(comps,key=lambda x:x['sold_date'],reverse=True),confirmed=len(confirmed),count=len(usable),latest=max((c['sold_date'] for c in usable),default=''),sold_url=sold_link(query),picked=picked,price_source='Refreshed label' if r['pricekey'] in STATE['prices'] else 'Baseline / verify checkout',eligible=profit>=s['minimum_profit'] and roi>=s['minimum_roi'] and picked not in ('purchased','skip')))
+   picked=state['picks'].get(ident,'')
+   result.append(dict(id=ident,rule_id=r['id'],yard=v['yard'],vehicle=f"{v['year']} {v['model']}",vin=v['vin'],row=v['row'],color=v['color'],added=v['added'],age=days,part=r['part'],cost=cost,landed=round(landed,2),sale=sale,shipping=r['shipping'],fees=round(fee,2),reserve=round(reserve,2),profit=profit,roi=roi,score=score,minutes=r['minutes'],tools=r['tools'],location=r['location'],check=r['check'],evidence=evidence,comps=sorted(comps,key=lambda x:x['sold_date'],reverse=True),confirmed=len(confirmed),count=len(usable),latest=max((c['sold_date'] for c in usable),default=''),sold_url=sold_link(query),picked=picked,price_source='Refreshed label' if r['pricekey'] in state['prices'] else 'Baseline / verify checkout',eligible=profit>=s['minimum_profit'] and roi>=s['minimum_roi'] and picked not in ('purchased','skip')))
  return sorted(result,key=lambda x:(x['eligible'],x['score']),reverse=True)
 
 def mins(x): h,m=map(int,x.split(':')); return h*60+m
@@ -242,14 +243,15 @@ def plan(s,ops):
  results.sort(key=lambda x:x['adjusted'],reverse=True)
  return {'best':results[0] if results else None,'alternatives':results,'method':'Greedy risk-adjusted profit within time, budget, arrival cutoffs and duplicate caps; no live traffic or physical yard map.','date':s['trip_date'] or now().date().isoformat()}
 
-def view():
+def view(state=None):
+ state=STATE if state is None else state
  with LOCK:
-  s=STATE['settings'].copy(); ops=opportunities(s); p=plan(s,ops)
-  return {'settings':s,'vehicles':STATE['vehicles'],'opportunities':ops,'plan':p,'status':STATE['status'],'pricing_status':STATE['pricing_status'],'log':STATE['log'][:30],'running':RUNNING,'last_scan':STATE['scan_at'],'comps':STATE['comps'],'rules':RULES,'ledger':STATE['ledger'],'today':now().date().isoformat(),'sources':{**{k:BASE+v['slug'] for k,v in YARDS.items()},'official_inventory':'https://upullrparts.com/inventory/','pricing':PRICE_URL}}
+  s=state['settings'].copy(); ops=opportunities(s,state); p=plan(s,ops)
+  return {'settings':s,'vehicles':state['vehicles'],'opportunities':ops,'plan':p,'status':state['status'],'pricing_status':state['pricing_status'],'log':state['log'][:30],'running':RUNNING,'last_scan':state['scan_at'],'comps':state['comps'],'rules':RULES,'ledger':state['ledger'],'today':now().date().isoformat(),'sources':{**{k:BASE+v['slug'] for k,v in YARDS.items()},'official_inventory':'https://upullrparts.com/inventory/','pricing':PRICE_URL}}
 
-def update_settings(p):
+def validated_settings(p, current):
  with LOCK:
-  s=STATE['settings'].copy()
+  s=current.copy()
   for k,v in p.items():
    if k not in DEFAULTS: continue
    if isinstance(DEFAULTS[k],bool):
@@ -264,7 +266,11 @@ def update_settings(p):
   if not mins(s['start'])<mins(s['end']) or not mins(s['open'])<=mins(s['last_entry'])<=mins(s['close']): raise ValueError('Invalid trip/yard time window')
   if s['trip_date']: s['trip_date']=iso_date(s['trip_date'])
   if s['comps_feed'] and urlparse(s['comps_feed']).scheme!='https': raise ValueError('Feed must be an authorized HTTPS CSV endpoint')
-  STATE['settings']=s; save()
+  return s
+
+def update_settings(p):
+ with LOCK:
+  STATE['settings']=validated_settings(p,STATE['settings']); save()
 
 class Handler(BaseHTTPRequestHandler):
  def log_message(self,*a): pass
