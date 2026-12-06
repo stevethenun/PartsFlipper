@@ -31,7 +31,7 @@ DEFAULTS={'origin':os.environ.get('FLIPPER_ORIGIN','Twin Cities, Minnesota, USA'
 LOCK=threading.RLock(); SCAN=threading.Lock(); RUNNING=False
 
 def load(p): return json.loads(p.read_text(encoding='utf-8'))
-RULES=load(ROOT/'rules.json')+load(ROOT/'premium_rules.json')+load(ROOT/'quick_rules.json')
+RULES=load(ROOT/'rules.json')+load(ROOT/'premium_rules.json')+load(ROOT/'quick_rules.json')+load(ROOT/'donor_rules.json')
 STATEFILE=DATA/'state.json'
 def initial():
  return {'settings':DEFAULTS.copy(),'vehicles':load(ROOT/'seed_inventory.json'),'comps':load(ROOT/'seed_comps.json'),'prices':{},'status':{y:{'state':'Research snapshot (partial)','count':0,'last_success':''} for y in YARDS},'pricing_status':'Published baseline prices; not yet refreshed','log':[],'scan_at':'','picks':{},'ledger':[]}
@@ -485,13 +485,13 @@ def scheduler():
 def match(v,r):
  if not r['years'][0]<=v['year']<=r['years'][1]: return False
  if r['model']=='*': return True
- text=' '.join([v.get('make',''),v['model']]).upper()
+ text=' '.join([v.get('make',''),v['model'],v.get('_decoded_identity','')]).upper()
  return any(re.search(r'(?<![A-Z0-9])'+re.escape(m)+r'(?![A-Z0-9])',text) for m in r['model'].split('|'))
 
 def sold_link(q): return 'https://www.ebay.com/sch/i.html?'+urlencode({'_nkw':q,'LH_Sold':1,'LH_Complete':1,'_sop':13})
 def age(date,day): return (day-dt.date.fromisoformat(date)).days
 
-def opportunities(s, state=None):
+def opportunities(s, state=None, donor_lookup=False):
  s=region_settings(s)
  state=STATE if state is None else state
  # Dates are anchored to current trip date, never count future observations.
@@ -520,13 +520,13 @@ def opportunities(s, state=None):
    ident=v['yard']+'|'+v['vin']+'|'+r['id']; query=r['query'].replace('{year}',str(v['year'])).replace('{make}',v.get('make','')).replace('{model}',v['model']) if r['model']!='*' else f"{v['year']} {v.get('make','')} {v['model']} owner manual OEM"
    picked=state['picks'].get(ident,'')
    result.append(dict(id=ident,rule_id=r['id'],yard=v['yard'],vehicle=f"{v['year']} {v['model']}",vin=v['vin'],row=v['row'],color=v['color'],added=v['added'],age=days,part=r['part'],cost=cost,landed=round(landed,2),sale=sale,shipping=r['shipping'],fees=round(fee,2),reserve=round(reserve,2),profit=profit,roi=roi,score=score,minutes=r['minutes'],tools=r['tools'],location=r['location'],check=r['check'],evidence=evidence,comps=sorted(comps,key=lambda x:x['sold_date'],reverse=True),confirmed=len(confirmed),count=len(usable),latest=max((c['sold_date'] for c in usable),default=''),sold_url=sold_link(query),picked=picked,local_only=r.get('local_only',False),research_snapshot=v.get('research_snapshot',False),inventory_source=v.get('source',''),source_url=v.get('source_url',YARDS[v['yard']]['url']),catalog_price=reference if local is None else None,official_price_url=YARDS[v['yard']].get('pricing',PRICE_URL),price_source='User-entered local price' if local is not None else ('Refreshed Minnesota label' if r['pricekey'] in state['prices'] else 'Minnesota baseline / verify checkout') if legacy else (('Published catalog: '+reference['label']+' (checked '+reference['date']+'; core included, confirm fees)') if reference is not None else 'UNKNOWN local price — Minnesota fallback, research only'),price_known=price_known,eligible=bool(usable) and price_known and not r.get('local_only') and not v.get('research_snapshot',False) and profit>=s['minimum_profit'] and roi>=s['minimum_roi'] and picked not in ('purchased','skip')))
- result.extend(premium_opportunities(s,state,day))
+ result.extend(premium_opportunities(s,state,day,donor_lookup))
  return sorted(result,key=lambda x:(x.get('priority',False),x.get('market_verified',bool(x['count'])),x['profit'],x['score']),reverse=True)
 
-def premium_watchlist(s,state,day):
+def premium_watchlist(s,state,day,donor_lookup=False):
  result=[]
  for r in RULES:
-  if not r.get('premium'): continue
+  if not r.get('premium') or (r.get('donor_only') and not donor_lookup): continue
   window=min(r.get('watch_days',s['fresh_comps_days']),s['fresh_comps_days'])
   comps=[c for c in state['comps'] if c['rule_id']==r['id'] and 0<=age(c['sold_date'],day)<=180]
   if s['confirmed_only']: comps=[c for c in comps if c['status']=='confirmed']
@@ -537,9 +537,9 @@ def premium_watchlist(s,state,day):
  return sorted(result,key=lambda r:(bool(r['market'] and r['market']['repeats']>=premium.MIN_REPEATS),
      r['market']['checkout_cap'] if r['market'] else 0,r['market']['repeats'] if r['market'] else 0),reverse=True)
 
-def premium_opportunities(s,state,day):
+def premium_opportunities(s,state,day,donor_lookup=False):
  result=[]
- for r in premium_watchlist(s,state,day):
+ for r in premium_watchlist(s,state,day,donor_lookup):
   m=r['market']
   if not m and (s['confirmed_only'] or not s['allow_estimates']): continue
   sale=m['sale'] if m else 0
@@ -557,7 +557,7 @@ def premium_opportunities(s,state,day):
    uncertain=fit.startswith('Verify')
    yo=yard_option(s,yard); local=yo['prices'].get(r['pricekey'])
    reference=memphis_price(state,yard,r['id']) if not r['quote'] else None
-   listed=yard in LEGACY_YARDS and not r['quote'] and (r['pricekey']=='ABS PUMP' or r.get('quick'))
+   listed=yard in LEGACY_YARDS and not r['quote'] and (r['pricekey']=='ABS PUMP' or r.get('quick') or r.get('donor_only'))
    known=local is not None or listed or reference is not None
    cost=local if local is not None else (state['prices'].get(r['pricekey'],r['cost'])+r['core']) if listed else (
      reference['base']+reference['core'] if reference else r['cost'])
@@ -567,7 +567,7 @@ def premium_opportunities(s,state,day):
    stale=not premium.timely(state['status'].get(yard,{}),now()) or v.get('research_snapshot',False)
    ident=yard+'|'+v['vin']+'|'+r['id']; picked=state['picks'].get(ident,'')
    priority=repeated and known and not uncertain and not stale and profit>=max(floor,s['minimum_profit']) and roi>=s['minimum_roi']
-   eligible=priority and picked not in ('purchased','skip')
+   eligible=priority and not r.get('donor_only') and picked not in ('purchased','skip')
    hold=('Checkout quote needed' if not known else 'Verify engine or trim by VIN' if uncertain else
          'Inventory needs a fresh check' if stale else f'Need {needed} recent matching sold prices' if not repeated else
          'Below this trip’s profit / ROI hurdle' if not priority else 'Exact part label and condition must be checked')
@@ -582,7 +582,7 @@ def premium_opportunities(s,state,day):
     price_source='User-entered local price' if local is not None else 'MN published catalog; verify checkout classification and core' if listed else
      'Published catalog base + core; verify warranty/fees' if reference else 'Get exact assembly quote at this yard',
     price_known=known,eligible=eligible,priority=eligible and not r.get('quick'),premium=True,quick=r.get('quick',False),market_verified=bool(m),part_numbers=r['part_numbers'],
-    checkout_cap=m['checkout_cap'] if repeated else None,hold_reason=hold,fit=fit))
+    checkout_cap=m['checkout_cap'] if repeated else None,hold_reason=hold,fit=fit,technical_source=r.get('technical_source','')))
  return result
 
 def mins(x): h,m=map(int,x.split(':')); return h*60+m
@@ -737,7 +737,7 @@ for rid,date,price,item,notes in RESEARCH_COMPS:
  if (rid,url) not in known and rid in {r['id'] for r in RULES}:
   STATE['comps'].append(dict(rule_id=rid,sold_date=date,price=price,url=url,status='displayed',notes=notes))
 
-for filename in ('premium_comps.csv','quick_comps.csv'):
+for filename in ('premium_comps.csv','quick_comps.csv','donor_comps.csv'):
  for row in csv.DictReader(io.StringIO((ROOT/filename).read_text(encoding='utf-8'))):
   c=normalize_comp(row)
   if (c['rule_id'],c['url']) not in known: STATE['comps'].append(c)

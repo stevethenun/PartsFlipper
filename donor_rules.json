@@ -1,0 +1,424 @@
+[
+  {
+    "id": "donor-rx-afs-48640",
+    "model": "RX400H",
+    "years": [
+      2007,
+      2008
+    ],
+    "donors": [
+      {
+        "model": "RX400H",
+        "start": 2007,
+        "end": 2008
+      }
+    ],
+    "part": "Right HID/AFS headlight",
+    "part_numbers": [
+      "81145-48640"
+    ],
+    "pricekey": "HEADLAMP HID",
+    "cost": 54.56,
+    "estimate": 0,
+    "core": 0,
+    "shipping": 37,
+    "minutes": 35,
+    "return_floor": 8,
+    "quote": false,
+    "tools": [
+      "Flashlight",
+      "Phone camera",
+      "Trim tools",
+      "Basic metric sockets"
+    ],
+    "location": "Passenger-side front lamp. Look at the label on the rear housing.",
+    "check": "Verify the adaptive HID option, right side, exact part label, ballast included, dry sockets, clear lens and intact mounting tabs. Do not price halogen, left-side, lens-only or non-AFS assemblies.",
+    "query": "RX400H 81145-48640 OEM used Lexus headlight -repair",
+    "technical_source": "",
+    "research_rule": true,
+    "premium": true,
+    "donor_only": true,
+    "min_net": 15,
+    "min_repeats": 2
+  },
+  {
+    "id": "donor-rx-afs-0e031",
+    "model": "RX400H",
+    "years": [
+      2006,
+      2008
+    ],
+    "donors": [
+      {
+        "model": "RX400H",
+        "start": 2006,
+        "end": 2008
+      }
+    ],
+    "part": "Left HID/AFS headlight option",
+    "part_numbers": [
+      "81150-0E031"
+    ],
+    "pricekey": "HEADLAMP HID",
+    "cost": 54.56,
+    "estimate": 0,
+    "core": 0,
+    "shipping": 37,
+    "minutes": 35,
+    "return_floor": 8,
+    "quote": false,
+    "tools": [
+      "Flashlight",
+      "Phone camera",
+      "Trim tools",
+      "Basic metric sockets"
+    ],
+    "location": "Driver-side front lamp. Read the label on the back of the housing.",
+    "check": "Check the exact left assembly label and adaptive HID equipment. The seller listing with passenger-side text conflicts with the OEM catalog, so it is not counted as a comp. Confirm housing, ballast and mounting tabs.",
+    "query": "Lexus RX400h 81150-0E031 driver left headlamp HID OEM",
+    "technical_source": "https://www.lexuspartsnow.com/parts/lexus-headlamp-assy-lh~81150-0e031.html",
+    "research_rule": true,
+    "premium": true,
+    "donor_only": true,
+    "min_net": 15,
+    "min_repeats": 2
+  },
+  {
+    "id": "donor-rx-amp-0e010",
+    "model": "RX400H",
+    "years": [
+      2007,
+      2008
+    ],
+    "donors": [
+      {
+        "model": "RX400H",
+        "start": 2007,
+        "end": 2008
+      }
+    ],
+    "part": "Factory audio amplifier",
+    "part_numbers": [
+      "86280-0E010"
+    ],
+    "pricekey": "AMPLIFIER/EQUALIZER",
+    "cost": 17.53,
+    "estimate": 0,
+    "core": 0,
+    "shipping": 13,
+    "minutes": 20,
+    "return_floor": 8,
+    "quote": false,
+    "tools": [
+      "Flashlight",
+      "Phone camera",
+      "Trim tools",
+      "Basic metric sockets"
+    ],
+    "location": "Check the factory amplifier mounting location for the trim before removing interior panels.",
+    "check": "Match exact sticker and connectors. Check water under carpets, signs of corrosion, and audio package. Do not assume the donor has Mark Levinson.",
+    "query": "RX400H 86280-0E010 OEM used Lexus amplifier -repair",
+    "technical_source": "",
+    "research_rule": true,
+    "premium": true,
+    "donor_only": true,
+    "min_net": 15,
+    "min_repeats": 2
+  },
+  {
+    "id": "donor-rx-lift-48013",
+    "model": "RX400H",
+    "years": [
+      2006,
+      2008
+    ],
+    "donors": [
+      {
+        "model": "RX400H",
+        "start": 2006,
+        "end": 2008
+      }
+    ],
+    "part": "Power liftgate motor",
+    "part_numbers": [
+      "68910-48013"
+    ],
+    "pricekey": "POWER LIFTGATE MOTOR",
+    "cost": 0,
+    "estimate": 0,
+    "core": 0,
+    "shipping": 19,
+    "minutes": 25,
+    "return_floor": 8,
+    "quote": true,
+    "tools": [
+      "Flashlight",
+      "Phone camera",
+      "Trim tools",
+      "Basic metric sockets"
+    ],
+    "location": "Power liftgate drive area behind the rear upper interior trim. Verify the drive unit, not a support strut.",
+    "check": "Power hatch only; match exact complete unit, mounting and connector. Support the hatch properly or skip. Ask for a motor-only checkout quote; the complete tailgate price does not apply.",
+    "query": "RX400H 68910-48013 OEM used Lexus liftgate motor -strut",
+    "technical_source": "",
+    "research_rule": true,
+    "premium": true,
+    "donor_only": true,
+    "min_net": 15,
+    "min_repeats": 2
+  },
+  {
+    "id": "donor-rx-wiper-48030",
+    "model": "RX400H",
+    "years": [
+      2006,
+      2008
+    ],
+    "donors": [
+      {
+        "model": "RX400H",
+        "start": 2006,
+        "end": 2008
+      }
+    ],
+    "part": "Rear hatch wiper motor",
+    "part_numbers": [
+      "85130-48030"
+    ],
+    "pricekey": "REAR WIPER MOTOR",
+    "cost": 0,
+    "estimate": 0,
+    "core": 0,
+    "shipping": 15,
+    "minutes": 18,
+    "return_floor": 8,
+    "quote": true,
+    "tools": [
+      "Flashlight",
+      "Phone camera",
+      "Trim tools",
+      "Basic metric sockets"
+    ],
+    "location": "Inside the liftgate behind the interior trim, at the rear wiper shaft.",
+    "check": "Match the label, dry plug and free shaft; skip damaged glass or unsafe hatch access. Price the motor separately, not the whole hatch.",
+    "query": "RX400H 85130-48030 OEM used Lexus rear wiper",
+    "technical_source": "",
+    "research_rule": true,
+    "premium": true,
+    "donor_only": true,
+    "min_net": 15,
+    "min_repeats": 2
+  },
+  {
+    "id": "donor-high-jbl-0w050",
+    "model": "HIGHLANDER",
+    "years": [
+      2003,
+      2007
+    ],
+    "donors": [
+      {
+        "model": "HIGHLANDER",
+        "start": 2003,
+        "end": 2007
+      }
+    ],
+    "part": "JBL audio unit",
+    "part_numbers": [
+      "86100-0W050"
+    ],
+    "pricekey": "RADIO-CD PLAYER",
+    "cost": 31.05,
+    "estimate": 0,
+    "core": 0,
+    "shipping": 15,
+    "minutes": 18,
+    "return_floor": 8,
+    "quote": false,
+    "tools": [
+      "Flashlight",
+      "Phone camera",
+      "Trim tools",
+      "Basic metric sockets"
+    ],
+    "location": "Check the radio / JBL unit and actual module label behind the center dash.",
+    "check": "Verify exact 86100-0W050 label and JBL system. No pooling with 0W040 or newer Highlander amps. Check pin corrosion, missing mount tabs and whether the comparable is a separate module or the full unit.",
+    "query": "HIGHLANDER 86100-0W050 OEM used Toyota JBL audio",
+    "technical_source": "",
+    "research_rule": true,
+    "premium": true,
+    "donor_only": true,
+    "min_net": 15,
+    "min_repeats": 2
+  },
+  {
+    "id": "donor-high-jbl-0w040",
+    "model": "HIGHLANDER",
+    "years": [
+      2004,
+      2007
+    ],
+    "donors": [
+      {
+        "model": "HIGHLANDER",
+        "start": 2004,
+        "end": 2007
+      }
+    ],
+    "part": "JBL audio unit, alternate label",
+    "part_numbers": [
+      "86100-0W040"
+    ],
+    "pricekey": "RADIO-CD PLAYER",
+    "cost": 31.05,
+    "estimate": 0,
+    "core": 0,
+    "shipping": 15,
+    "minutes": 18,
+    "return_floor": 8,
+    "quote": false,
+    "tools": [
+      "Flashlight",
+      "Phone camera",
+      "Trim tools",
+      "Basic metric sockets"
+    ],
+    "location": "Check the factory audio unit label behind the center dash.",
+    "check": "Verify JBL package, unit contents and 0W040 label. Do not price it as 0W050 or double count alternate audio units on one donor.",
+    "query": "HIGHLANDER 86100-0W040 OEM used Toyota JBL audio",
+    "technical_source": "",
+    "research_rule": true,
+    "premium": true,
+    "donor_only": true,
+    "min_net": 15,
+    "min_repeats": 2
+  },
+  {
+    "id": "donor-high-shade-48040",
+    "model": "HIGHLANDER",
+    "years": [
+      2001,
+      2007
+    ],
+    "donors": [
+      {
+        "model": "HIGHLANDER",
+        "start": 2001,
+        "end": 2007
+      }
+    ],
+    "part": "Gray retractable cargo shade",
+    "part_numbers": [
+      "64910-48040"
+    ],
+    "pricekey": "CARGO COVER",
+    "cost": 17.16,
+    "estimate": 0,
+    "core": 0,
+    "shipping": 21,
+    "minutes": 5,
+    "return_floor": 8,
+    "quote": false,
+    "tools": [
+      "Flashlight",
+      "Phone camera",
+      "Trim tools",
+      "Basic metric sockets"
+    ],
+    "location": "Open the rear hatch and check behind the rear seats.",
+    "check": "Gray seven-seat Highlander shade only. Match the exact width, both end caps and retraction. Do not pool beige or five-seat shades.",
+    "query": "HIGHLANDER 64910-48040 OEM used Toyota cargo gray 7 seats",
+    "technical_source": "",
+    "research_rule": true,
+    "premium": true,
+    "donor_only": true,
+    "min_net": 15,
+    "min_repeats": 2
+  },
+  {
+    "id": "donor-high-shade-beige",
+    "model": "HIGHLANDER",
+    "years": [
+      2001,
+      2007
+    ],
+    "donors": [
+      {
+        "model": "HIGHLANDER",
+        "start": 2001,
+        "end": 2007
+      }
+    ],
+    "part": "Ivory/beige retractable cargo shade",
+    "part_numbers": [
+      "Ivory/beige \u00b7 match width and end caps"
+    ],
+    "pricekey": "CARGO COVER",
+    "cost": 17.16,
+    "estimate": 0,
+    "core": 0,
+    "shipping": 21,
+    "minutes": 5,
+    "return_floor": 8,
+    "quote": false,
+    "tools": [
+      "Flashlight",
+      "Phone camera",
+      "Trim tools",
+      "Basic metric sockets"
+    ],
+    "location": "Open the rear hatch and check behind the rear seats.",
+    "check": "Verify ivory finish, dimensions, retraction and that both mounting ends work. Compare photo and seating configuration; not the gray 64910-48040.",
+    "query": "Toyota Highlander 2001 2007 OEM ivory beige retractable cargo cover privacy shade",
+    "technical_source": "",
+    "research_rule": true,
+    "premium": true,
+    "donor_only": true,
+    "min_net": 15,
+    "min_repeats": 2
+  },
+  {
+    "id": "donor-high08-abs-48320",
+    "model": "HIGHLANDER",
+    "years": [
+      2008,
+      2008
+    ],
+    "donors": [
+      {
+        "model": "HIGHLANDER",
+        "start": 2008,
+        "end": 2008,
+        "must": "HYBRID",
+        "reject": "GAS|NON HYBRID|NONHYBRID"
+      }
+    ],
+    "part": "2008 Highlander Hybrid ABS actuator",
+    "part_numbers": [
+      "44050-48320"
+    ],
+    "pricekey": "ABS PUMP",
+    "cost": 38.46,
+    "estimate": 0,
+    "core": 3,
+    "shipping": 32,
+    "minutes": 35,
+    "return_floor": 15,
+    "quote": true,
+    "tools": [
+      "Flashlight",
+      "Phone camera",
+      "Trim tools",
+      "Basic metric sockets"
+    ],
+    "location": "Hydraulic actuator in the engine bay. Ask yard staff to confirm classification and safe removal.",
+    "check": "This is a separate assembly from 44510-48060. Verify the exact build/label, any recalls, no front or water damage and working condition. Brake systems may retain pressure; follow manufacturer and yard safety guidance.",
+    "query": "Toyota Highlander Hybrid 44050-48320 ABS actuator OEM used -pigtail -repair",
+    "technical_source": "https://parts.frontiertoyota.com/v-2008-toyota-highlander--hybrid--3-3l-v6-electric-gas/brakes--abs-components?assembly=1",
+    "research_rule": true,
+    "premium": true,
+    "donor_only": true,
+    "min_net": 15,
+    "min_repeats": 2
+  }
+]

@@ -72,7 +72,7 @@ class PremiumTest(unittest.TestCase):
   self.assertEqual(rows['quick-gm-short-beige']['market']['high'],54.95)
   self.assertIsNone(rows['quick-odyssey-sunroof']['market'])
   self.assertTrue(rows['quick-odyssey-sunroof']['latest_samples'])
-  self.assertEqual(len([r for r in rows.values() if r.get('quick')]),15)
+  self.assertEqual(len([r for r in rows.values() if r.get('quick')]),17)
 
  def test_no_part_number_data_is_never_a_premium_route(self):
   self.state['comps']=[]

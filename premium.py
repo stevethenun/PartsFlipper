@@ -17,7 +17,7 @@ def alias_in(sequence, alias):
  return any(''.join(sequence[i:j])==key for i in range(len(sequence)) for j in range(i+1,min(i+4,len(sequence)+1)))
 
 def model_match(vehicle, rule):
- text=tokens(' '.join(str(vehicle.get(k,'')) for k in ('make','model','trim','engine','fuel')))
+ text=tokens(' '.join(str(vehicle.get(k,'')) for k in ('make','model','trim','engine','fuel','_decoded_identity')))
  conditional=False
  for donor in rule['donors']:
   if not donor['start']<=vehicle['year']<=donor['end'] or not alias_in(text,donor['model']): continue

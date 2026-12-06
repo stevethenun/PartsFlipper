@@ -704,5 +704,101 @@
     "watch_days": 90,
     "min_net": 40,
     "min_repeats": 2
+  },
+  {
+    "id": "quick-gm-wood-20951473",
+    "model": "TAHOE|YUKON|SUBURBAN",
+    "years": [
+      2008,
+      2014
+    ],
+    "donors": [
+      {
+        "model": "TAHOE",
+        "start": 2008,
+        "end": 2014
+      },
+      {
+        "model": "YUKON",
+        "start": 2008,
+        "end": 2014
+      },
+      {
+        "model": "SUBURBAN",
+        "start": 2008,
+        "end": 2014
+      }
+    ],
+    "part": "Woodgrain center-console cup holder \u00b7 GM SUV",
+    "part_numbers": [
+      "20951473"
+    ],
+    "pricekey": "BEZEL",
+    "cost": 10.13,
+    "core": 0,
+    "estimate": 0,
+    "shipping": 13,
+    "minutes": 10,
+    "return_floor": 8,
+    "quote": false,
+    "tools": [
+      "Plastic trim pry tools",
+      "Small Torx and Phillips drivers",
+      "Phone camera",
+      "Fastener bag"
+    ],
+    "location": "Interior center dash or floor console area.",
+    "check": "Match exact molded number, woodgrain shade, inserts, door movement and intact trim tabs. A similar woodgrain listing at $73.95 named several numbers so it is not treated as an exact 20951473 sold price.",
+    "query": "GM 20951473 Tahoe Yukon Suburban OEM used woodgrain cup holder with lid",
+    "technical_source": "",
+    "research_rule": true,
+    "premium": true,
+    "quick": true,
+    "watch_days": 90,
+    "min_net": 40,
+    "min_repeats": 2
+  },
+  {
+    "id": "quick-veloster-nav-2v700",
+    "model": "VELOSTER",
+    "years": [
+      2012,
+      2015
+    ],
+    "donors": [
+      {
+        "model": "VELOSTER",
+        "start": 2012,
+        "end": 2015
+      }
+    ],
+    "part": "Touchscreen navigation unit \u00b7 Hyundai Veloster",
+    "part_numbers": [
+      "96560-2V700"
+    ],
+    "pricekey": "RADIO-CD PLAYER",
+    "cost": 31.05,
+    "core": 0,
+    "estimate": 0,
+    "shipping": 16,
+    "minutes": 18,
+    "return_floor": 8,
+    "quote": false,
+    "tools": [
+      "Plastic trim pry tools",
+      "Small Torx and Phillips drivers",
+      "Phone camera",
+      "Fastener bag"
+    ],
+    "location": "Interior center dash or floor console area.",
+    "check": "Match 96560-2V700 and the GPS/navigation option. Not 2V720, a digitizer or faceplate. Confirm screen condition, plugs, and any anti-theft setup; an older reel price is not a current comparable.",
+    "query": "Hyundai Veloster 96560-2V700 touchscreen navigation CD OEM used -glass -digitizer -repair",
+    "technical_source": "",
+    "research_rule": true,
+    "premium": true,
+    "quick": true,
+    "watch_days": 90,
+    "min_net": 40,
+    "min_repeats": 2
   }
 ]

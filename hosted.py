@@ -5,6 +5,7 @@ from http.cookies import SimpleCookie, CookieError
 from urllib.parse import urlparse, parse_qs
 from http.server import ThreadingHTTPServer
 import app
+import donor
 
 USERNAME = os.environ.get('FLIPPER_USERNAME', 'SteveTheNun')
 PASSWORD = os.environ.get('FLIPPER_PASSWORD', '')
@@ -110,6 +111,20 @@ class Hosted(app.Handler):
   if not self.authenticated():
    if path.startswith('/api/'): return self.send({'error':'Sign in required'},code=401)
    return self.redirect('/login')
+  if path=='/api/donor':
+   query=parse_qs(urlparse(self.path).query)
+   vin=query.get('vin',[''])[0].strip().upper()
+   yard=query.get('yard',[''])[0].strip()
+   anchor=query.get('part',[''])[0]
+   try:
+    with AUTH_LOCK:
+     user=self.user()
+     if user is None: return self.send({'error':'Sign in required'},code=401)
+     snapshot=donor.snapshot(merged_state(user),vin,yard)
+    # Don't hold the authentication or inventory lock during the bounded VIN lookup.
+    return self.send(donor.report(snapshot,anchor))
+   except ValueError as e: return self.send({'error':str(e)},code=400)
+   except LookupError as e: return self.send({'error':str(e)},code=404)
   if path=='/api/directory':
    try:
     state=parse_qs(urlparse(self.path).query).get('state',[''])[0].upper()
