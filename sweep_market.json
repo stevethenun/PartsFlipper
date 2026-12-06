@@ -103,23 +103,23 @@
     "Pull-A-Part Memphis": {
       "AMPLIFIER/EQUALIZER": [
         28.95,
-        0.0
+        0
       ],
       "CARGO COVER": [
         16.95,
-        0.0
+        0
       ],
       "CONSOLE LID": [
         8.75,
-        0.0
+        0
       ],
       "HEADLAMP HID": [
         87.95,
-        0.0
+        0
       ],
       "TAILLIGHT": [
         27.95,
-        0.0
+        0
       ]
     }
   },
@@ -267,6 +267,38 @@
           "notes": "Single used OEM cap sold display, not the price of four."
         }
       ]
+    }
+  ],
+  "video_checks": [
+    {
+      "url": "https://www.facebook.com/reel/1523909006431142",
+      "status": "extracted",
+      "checked": "2026-12-06"
+    },
+    {
+      "url": "https://www.youtube.com/watch?v=9is69qSuEZM",
+      "status": "extracted",
+      "checked": "2026-12-06"
+    },
+    {
+      "url": "https://www.youtube.com/watch?v=d8PMh7fLS3E",
+      "status": "extracted",
+      "checked": "2026-12-06"
+    },
+    {
+      "url": "https://www.youtube.com/watch?v=jctj-Xis_lE",
+      "status": "extracted",
+      "checked": "2026-12-06"
+    },
+    {
+      "url": "https://www.youtube.com/watch?v=Fx8H5wDRnAA",
+      "status": "no_part_detail",
+      "checked": "2026-12-06"
+    },
+    {
+      "url": "https://www.youtube.com/watch?v=IHFOr3DT2Lw",
+      "status": "no_part_detail",
+      "checked": "2026-12-06"
     }
   ]
 }
