@@ -64,6 +64,33 @@ class PremiumTest(unittest.TestCase):
   self.assertEqual(row['hold_reason'],'Inventory needs a fresh check')
   self.assertFalse(row['eligible'])
 
+ def test_day_market_separates_route_budget_and_research(self):
+  car={**self.donor,'model':'LEXUS IS250','year':2007,'vin':'JTHBK262875035635'}
+  state={**self.state,'vehicles':[self.donor,car],'settings':{**self.settings,'budget':0},
+         'sweep_market':app.sweep.feed((app.ROOT/'sweep_market_seed.json').read_text(),self.date.date())}
+  day=app.view(state)['day_market']
+  self.assertEqual((day['eligible'],day['route_picks']),(1,0))
+  self.assertTrue(day['highlights'][0].endswith(self.rule['id']))
+  lead=next(x for x in day['discoveries'] if x['part_number']=='86111-53050')
+  self.assertEqual(lead['market']['repeats'],1)
+  self.assertIsNone(lead['matches'][0]['net'])
+  mem=app.view({**state,'settings':{**state['settings'],'trip_city':'memphis'}})['day_market']
+  self.assertFalse(mem['highlights'] or mem['discoveries'])
+  self.assertEqual({x['yard'] for x in mem['yards']},set(app.MEMPHIS_YARDS))
+
+ def test_release_refresh_is_once_and_preserves_monitor_setting(self):
+  import copy
+  state=copy.deepcopy(app.STATE)
+  state['settings']['monitor']=False
+  with patch.object(app,'STATE',state),patch.object(app,'save'),patch.object(app,'log'), \
+       patch.object(app,'scan_yard',return_value=([self.donor],0)) as scan, \
+       patch.object(app,'fetch',return_value=''),patch.object(app,'request_comp_refresh'):
+   app.refresh(['East Bethel'],release_key='test-once')
+   app.refresh(['East Bethel'],release_key='test-once')
+  scan.assert_called_once_with('East Bethel')
+  self.assertFalse(state['settings']['monitor'])
+  self.assertEqual(state['status']['East Bethel']['count'],1)
+
  def test_quick_has_separate_groups_and_age_limits(self):
   rows={r['id']:r for r in app.premium_watchlist(self.settings,app.STATE,self.date.date())}
   self.assertEqual(rows['quick-gmt800-long-gray']['market']['repeats'],2)

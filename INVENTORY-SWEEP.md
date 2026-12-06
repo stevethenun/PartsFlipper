@@ -63,3 +63,12 @@ For independent public cross-checks, see the provenance on
 [Pull-A-Part Memphis page](https://upullscan.com/y/pull-a-part-memphis-memphis-tn/).
 Its own estimated parts totals are not independent confirmations of every sold
 price, fitment, availability or your actual net; don't copy the whole dataset.
+
+### Day Plan
+
+The **Latest yard and sold checks** section distinguishes qualifying pulls, pulls
+that fit the selected route, and newer research leads that are not trip picks.
+It shows inventory snapshot timestamps separately from the morning research date
+and the app's sold-file check. Retained or stale inventory cannot qualify for
+route exports. **Scan this city** is an owner-only, rate-limited inventory and
+catalog check; it doesn't start a new eBay research run or enable monitoring.

@@ -453,15 +453,19 @@ def request_comp_refresh():
   if stamp and (now()-dt.datetime.fromisoformat(stamp)).total_seconds()<COMP_TTL: return
  threading.Thread(target=refresh_comps,daemon=True).start()
 
-def refresh(only_yards=None):
+def refresh(only_yards=None, manual=False, release_key=None):
  global RUNNING
  if not SCAN.acquire(blocking=False): return
  RUNNING=True
  try:
-  with LOCK: opts=STATE['settings'].copy(); STATE['scan_at']=now().isoformat(); save()
-  if opts['monitor']:
+  with LOCK:
+   if release_key and STATE.get('release_inventory_check')==release_key: return
+   if release_key: STATE['release_inventory_check']=release_key
+   opts=STATE['settings'].copy(); STATE['scan_at']=now().isoformat(); save()
+  if opts['monitor'] or manual or release_key:
    with LOCK: targets=sorted(SUBSCRIPTIONS() & set(YARDS))
    if only_yards is not None: targets=[y for y in targets if y in only_yards]
+   if release_key: print('Day Plan initial yard refresh started',flush=True)
    for yard in targets:
     with LOCK: STATE['scan_attempts'][yard]=now().isoformat(); STATE['status'].setdefault(yard,{'state':'Awaiting first scan','count':0,'last_success':''}); save()
     try:
@@ -471,7 +475,9 @@ def refresh(only_yards=None):
       STATE['vehicles']=[v for v in STATE['vehicles'] if v['yard']!=yard]+rows
       STATE['status'][yard]={'state':'Full snapshot retrieved'+(f' ({omitted} duplicate or unusable rows omitted)' if omitted else ''),'count':len(rows),'omitted':omitted,'last_success':now().isoformat(),'new':len(fresh-old),'removed':len(old-fresh)}; save()
      log(f'{yard}: {len(rows)} vehicles; {len(fresh-old)} newly observed, {len(old-fresh)} no longer listed')
+     if release_key: print(f'Day Plan inventory: {yard}: {len(rows)} listed donors',flush=True)
     except Exception as e:
+     if release_key: print(f'Day Plan inventory: {yard}: refresh failed; prior snapshot retained',flush=True)
      with LOCK: STATE['status'][yard]['state']='Refresh failed — previous data retained'; save()
      log(f'{yard}: {e}')
    for yard in targets:
@@ -540,7 +546,8 @@ def opportunities(s, state=None, donor_lookup=False):
    score=round(profit*confidence*(1+max(0,7-days)*.015)/(1+r['minutes']/90),3)
    ident=v['yard']+'|'+v['vin']+'|'+r['id']; query=r['query'].replace('{year}',str(v['year'])).replace('{make}',v.get('make','')).replace('{model}',v['model']) if r['model']!='*' else f"{v['year']} {v.get('make','')} {v['model']} owner manual OEM"
    picked=state['picks'].get(ident,'')
-   result.append(dict(id=ident,rule_id=r['id'],yard=v['yard'],vehicle=f"{v['year']} {v['model']}",vin=v['vin'],row=v['row'],color=v['color'],added=v['added'],age=days,part=r['part'],cost=cost,landed=round(landed,2),sale=sale,shipping=r['shipping'],fees=round(fee,2),reserve=round(reserve,2),profit=profit,roi=roi,score=score,minutes=r['minutes'],tools=r['tools'],location=r['location'],check=r['check'],evidence=evidence,comps=sorted(comps,key=lambda x:x['sold_date'],reverse=True),confirmed=len(confirmed),count=len(usable),latest=max((c['sold_date'] for c in usable),default=''),sold_url=sold_link(query),picked=picked,local_only=r.get('local_only',False),research_snapshot=v.get('research_snapshot',False),inventory_source=v.get('source',''),source_url=v.get('source_url',YARDS[v['yard']]['url']),catalog_price=reference if local is None else None,official_price_url=YARDS[v['yard']].get('pricing',PRICE_URL),price_source='User-entered local price' if local is not None else ('Refreshed Minnesota label' if r['pricekey'] in state['prices'] else 'Minnesota baseline / verify checkout') if legacy else (('Published catalog: '+reference['label']+' (checked '+reference['date']+'; core included, confirm fees)') if reference is not None else 'UNKNOWN local price — Minnesota fallback, research only'),price_known=price_known,eligible=bool(usable) and price_known and not r.get('local_only') and not v.get('research_snapshot',False) and profit>=s['minimum_profit'] and roi>=s['minimum_roi'] and picked not in ('purchased','skip')))
+   stale=not premium.timely(state['status'].get(v['yard'],{}),now()) or v.get('research_snapshot',False)
+   result.append(dict(id=ident,rule_id=r['id'],yard=v['yard'],vehicle=f"{v['year']} {v['model']}",vin=v['vin'],row=v['row'],color=v['color'],added=v['added'],age=days,part=r['part'],cost=cost,landed=round(landed,2),sale=sale,shipping=r['shipping'],fees=round(fee,2),reserve=round(reserve,2),profit=profit,roi=roi,score=score,minutes=r['minutes'],tools=r['tools'],location=r['location'],check=r['check'],evidence=evidence,comps=sorted(comps,key=lambda x:x['sold_date'],reverse=True),confirmed=len(confirmed),count=len(usable),latest=max((c['sold_date'] for c in usable),default=''),sold_url=sold_link(query),picked=picked,local_only=r.get('local_only',False),research_snapshot=stale,inventory_source=v.get('source',''),source_url=v.get('source_url',YARDS[v['yard']]['url']),catalog_price=reference if local is None else None,official_price_url=YARDS[v['yard']].get('pricing',PRICE_URL),price_source='User-entered local price' if local is not None else ('Refreshed Minnesota label' if r['pricekey'] in state['prices'] else 'Minnesota baseline / verify checkout') if legacy else (('Published catalog: '+reference['label']+' (checked '+reference['date']+'; core included, confirm fees)') if reference is not None else 'UNKNOWN local price — Minnesota fallback, research only'),price_known=price_known,eligible=bool(usable) and price_known and not r.get('local_only') and not stale and profit>=s['minimum_profit'] and roi>=s['minimum_roi'] and picked not in ('purchased','skip')))
  result.extend(premium_opportunities(s,state,day,donor_lookup))
  return sorted(result,key=lambda x:(x.get('priority',False),x.get('market_verified',bool(x['count'])),x['profit'],x['score']),reverse=True)
 
@@ -638,13 +645,36 @@ def plan(s,ops):
  results.sort(key=lambda x:x['adjusted'],reverse=True)
  return {'best':results[0] if results else None,'alternatives':results[:12],'method':'Greedy risk-adjusted selection, up to three yards; user-entered travel times, no live traffic or physical yard map.','date':s['trip_date'] or now().date().isoformat()}
 
+def day_market(s,state,ops,route,status):
+ market=sweep_view(state,findings_only=True)
+ ready=[o for o in ops if o['eligible']]
+ ready.sort(key=lambda o:(bool(o.get('priority')),o['profit'],o['score']),reverse=True)
+ # Show high-confidence leads independently of budget, hours or route verification.
+ # The optimizer and the trip-pack export still use only eligible route picks.
+ highlights=[o['id'] for o in ready if o.get('priority')][:5]
+ watch=[o for o in ops if o.get('premium') and not o['eligible'] and o['profit']>0
+        and o['count'] and o['picked'] not in ('purchased','skip')]
+ watch.sort(key=lambda o:(not o.get('research_snapshot'),o['profit']),reverse=True)
+ watch_by_rule={}
+ for o in watch: watch_by_rule.setdefault(o['rule_id'],o['id'])
+ selected_watches=list(watch_by_rule.values())[:4]
+ discoveries=[f for f in market['findings'] if f['matches']]
+ yards=[{'yard':y,'last_success':v.get('last_success',''),'fresh':premium.timely(v,now()),
+          'count':v.get('count',0),'state':v.get('state','')}
+       for y,v in status.items()]
+ unverified=[y for y in s['selected_yards'] if not yard_option(s,y)['verified']]
+ return {'eligible':len(ready),'route_picks':(route['best'] or {}).get('parts',0),
+         'highlights':highlights,'watch_ids':selected_watches,
+         'discoveries':discoveries[:6],'market_checked':market['market_checked'],
+         'market_jobs':market['completed_jobs'],'yards':yards,'unverified_yards':unverified}
+
 def view(state=None):
  state=STATE if state is None else state
  with LOCK:
   s=region_settings(state['settings']); selected=set(s['selected_yards']); vehicles=[v for v in state['vehicles'] if v['yard'] in selected]; ops=opportunities(s,{**state,'vehicles':vehicles}); p=plan(s,ops)
   status={y:state['status'].get(y,{'state':'Awaiting first scan','count':0,'last_success':''}) for y in s['selected_yards'] if y in YARDS}
   catalog={y:{**v,'options':yard_option(s,y)} for y,v in YARDS.items() if y in selected}
-  return {'comp_refresh':{**state.get('comp_refresh',{}),'configured':bool(DAILY_COMP_FEED or STATE['settings']['comps_feed'] or (DATA/'sold_comps.csv').exists()),'running':COMP_LOCK.locked()},'trip_cities':TRIP_CITIES,'settings':s,'vehicles':vehicles,'opportunities':ops,'premium_watchlist':premium_watchlist(s,state,dt.date.fromisoformat(s['trip_date']) if s['trip_date'] else now().date()),'plan':p,'status':status,'catalog':catalog,'local_price_catalogs':{y:{'url':MEMPHIS_CATALOGS[y]['url'],'date':state.get('memphis_price_catalogs',{}).get(y,{}).get('date',MEMPHIS_CATALOGS[y]['date']),'mapped_rules':len(MEMPHIS_CATALOGS[y]['map'])} for y in selected if y in MEMPHIS_CATALOGS},'states':STATE_NAMES,'pricekeys':sorted({r['pricekey'] for r in RULES}),'pricing_status':state['pricing_status'] if selected&set(LEGACY_YARDS) else 'Memphis: published catalog references with core included when mapped. Unmatched parts require local prices. Check official checkout fees.','log':state['log'][:30],'running':RUNNING,'last_scan':state['scan_at'],'comps':state['comps'],'rules':RULES,'ledger':state['ledger'],'today':now().date().isoformat(),'sources':{**{k:v['url'] for k,v in catalog.items()},'directory':DIRECTORY+'/locations','official_inventory':'https://upullrparts.com/inventory/' if selected&set(LEGACY_YARDS) else '', 'pricing':PRICE_URL if selected&set(LEGACY_YARDS) else ''}}
+  return {'day_market':day_market(s,state,ops,p,status),'comp_refresh':{**state.get('comp_refresh',{}),'configured':bool(DAILY_COMP_FEED or STATE['settings']['comps_feed'] or (DATA/'sold_comps.csv').exists()),'running':COMP_LOCK.locked()},'trip_cities':TRIP_CITIES,'settings':s,'vehicles':vehicles,'opportunities':ops,'premium_watchlist':premium_watchlist(s,state,dt.date.fromisoformat(s['trip_date']) if s['trip_date'] else now().date()),'plan':p,'status':status,'catalog':catalog,'local_price_catalogs':{y:{'url':MEMPHIS_CATALOGS[y]['url'],'date':state.get('memphis_price_catalogs',{}).get(y,{}).get('date',MEMPHIS_CATALOGS[y]['date']),'mapped_rules':len(MEMPHIS_CATALOGS[y]['map'])} for y in selected if y in MEMPHIS_CATALOGS},'states':STATE_NAMES,'pricekeys':sorted({r['pricekey'] for r in RULES}),'pricing_status':state['pricing_status'] if selected&set(LEGACY_YARDS) else 'Memphis: published catalog references with core included when mapped. Unmatched parts require local prices. Check official checkout fees.','log':state['log'][:30],'running':RUNNING,'last_scan':state['scan_at'],'comps':state['comps'],'rules':RULES,'ledger':state['ledger'],'today':now().date().isoformat(),'sources':{**{k:v['url'] for k,v in catalog.items()},'directory':DIRECTORY+'/locations','official_inventory':'https://upullrparts.com/inventory/' if selected&set(LEGACY_YARDS) else '', 'pricing':PRICE_URL if selected&set(LEGACY_YARDS) else ''}}
 
 def sweep_view(state, findings_only=False):
  s=region_settings(state['settings'])
@@ -734,7 +764,15 @@ class Handler(BaseHTTPRequestHandler):
    if not 0<n<=3_000_000: raise ValueError('Invalid body size')
    p=json.loads(self.rfile.read(n)); path=urlparse(self.path).path
    if path=='/api/settings': update_settings(p)
-   elif path=='/api/refresh': threading.Thread(target=refresh,daemon=True).start()
+   elif path=='/api/refresh':
+    if RUNNING: return self.send({'error':'An inventory scan is already running.'},code=409)
+    with LOCK:
+     targets=list(region_settings(STATE['settings'])['selected_yards'])
+     current=now()
+     due=[y for y in targets if not STATE['scan_attempts'].get(y) or
+          (current-dt.datetime.fromisoformat(STATE['scan_attempts'][y])).total_seconds()>=COMP_TTL]
+    if not due: return self.send({'error':'This city was checked in the last 10 minutes. See Monitor for the result.'},code=429)
+    threading.Thread(target=refresh,args=(due,),kwargs={'manual':True},daemon=True).start()
    elif path=='/api/comps':
     if 'csv' in p: count=import_comps(p['csv'])
     else:

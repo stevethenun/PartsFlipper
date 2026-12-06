@@ -273,11 +273,20 @@ def apply_owner_memphis_origin():
   app.STATE['memphis_origin_preset']=marker
   app.save()
 
+def initial_refresh_then_scheduler():
+ # One requested rollout refresh; no recurring setting is changed.
+ try:
+  if PUBLIC_URL=='https://parts-flipper.onrender.com':
+   app.refresh(release_key='2026-12-06-day-plan-inventory')
+ except Exception:
+  print('Day Plan initial refresh could not finish',flush=True)
+ app.scheduler()
+
 def main():
  if len(PASSWORD)<12: raise SystemExit('Set FLIPPER_PASSWORD to a unique password at least 12 characters long.')
  if not PUBLIC_URL.startswith('https://'): raise SystemExit('Set RENDER_EXTERNAL_URL or FLIPPER_PUBLIC_URL to the public HTTPS origin.')
  apply_owner_memphis_origin()
- app.save(); threading.Thread(target=app.scheduler,daemon=True).start()
+ app.save(); threading.Thread(target=initial_refresh_then_scheduler,daemon=True).start()
  server=ThreadingHTTPServer(('0.0.0.0',int(os.environ.get('PORT','10000'))),Hosted)
  print('Parts Flipper cloud service listening',flush=True); server.serve_forever()
 

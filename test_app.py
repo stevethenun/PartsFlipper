@@ -12,7 +12,10 @@ class FlipperTest(unittest.TestCase):
   html='<ul>'+''.join(f'<li>{k} <span>${v:.2f}</span></li>' for k,v in [('AMPLIFIER/EQUALIZER',18),('CUP HOLDER',7.39),('HEADLAMP HID',54.56),('TAILLIGHT',28.85),('OWNER MANUAL',2.78),('CLOCK',8.86)])+'</ul>'
   d=app.parse_prices(html); self.assertEqual(d['AMPLIFIER/EQUALIZER'],18); self.assertEqual(d['HEADLAMP HID'],54.56)
  def test_profit_and_route(self):
-  s={**app.DEFAULTS,'trip_date':'2026-12-06'}; ops=app.opportunities(s)
+  s={**app.DEFAULTS,'trip_date':'2026-12-06'}
+  snapshot={'state':'Full snapshot retrieved','last_success':app.now().isoformat()}
+  st={**app.STATE,'status':{y:snapshot for y in app.LEGACY_YARDS}}
+  ops=app.opportunities(s,st)
   self.assertTrue(ops)
   amp=next(o for o in ops if o['rule_id']=='gm-bose'); self.assertEqual(amp['evidence'],'Displayed sale'); self.assertEqual(amp['count'],2)
   self.assertAlmostEqual(amp['profit'],amp['sale']-amp['landed']-amp['shipping']-amp['fees']-amp['reserve'],places=2)
@@ -23,6 +26,8 @@ class FlipperTest(unittest.TestCase):
    self.assertEqual(p['parts'],sum(len(t['parts']) for t in p['stops']))
   self.assertEqual(app.opportunities({**s,'confirmed_only':True}),[])
   self.assertIsNone(app.plan({**s,'budget':0},ops)['best'])
+  stale=app.opportunities(s,{**st,'status':{}})
+  self.assertFalse(any(o['eligible'] for o in stale))
  def test_comp_validation(self):
   r={'rule_id':'gm-bose','sold_date':'2026-09-01','price':'89.00','url':'https://www.ebay.com/itm/1','status':'confirmed'}
   self.assertEqual(app.normalize_comp(r)['price'],89)
