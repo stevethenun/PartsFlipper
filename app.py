@@ -158,8 +158,11 @@ def region_settings(s, default_legacy=True):
  s.setdefault('city_profiles',{})
  s['home_state']=TRIP_CITIES[city]['state']
  s['selected_yards']=list(TRIP_CITIES[city]['yards'])
- if migrating and city=='memphis' and not current_city_is_memphis(s):
-  s['origin']='Memphis, Tennessee, USA'
+ if migrating and city=='memphis':
+  if not current_city_is_memphis(s) and 'memphis' not in s['origin'].lower():
+   s['origin']='Memphis, Tennessee, USA'; s['home_zip']=''
+  s['tax']=9.75
+ if not s['origin']: s['origin']='Memphis, Tennessee, USA' if city=='memphis' else 'Twin Cities, Minnesota, USA'
  return s
 
 def current_city_is_memphis(s):
@@ -190,7 +193,7 @@ def yard_option(s,y):
 def update_region(s,p):
  result=region_settings(s)
  if 'trip_city' in p: result=choose_city(result,p['trip_city'])
- if 'selected_yards' in p and set(p['selected_yards'])!=set(TRIP_CITIES[result['trip_city']]['yards']): raise ValueError('Yards are fixed to the selected trip city.')
+ if 'selected_yards' in p and (not isinstance(p['selected_yards'],list) or any(not isinstance(y,str) for y in p['selected_yards']) or set(p['selected_yards'])!=set(TRIP_CITIES[result['trip_city']]['yards'])): raise ValueError('Yards are fixed to the selected trip city.')
  if 'home_state' in p and p['home_state']!=TRIP_CITIES[result['trip_city']]['state']: raise ValueError('Choose the trip city instead.')
  for key in ('home_zip','home_state'):
   if key in p: result[key]=str(p[key]).strip().upper()
@@ -361,6 +364,7 @@ def sold_link(q): return 'https://www.ebay.com/sch/i.html?'+urlencode({'_nkw':q,
 def age(date,day): return (day-dt.date.fromisoformat(date)).days
 
 def opportunities(s, state=None):
+ s=region_settings(s)
  state=STATE if state is None else state
  # Dates are anchored to current trip date, never count future observations.
  day=dt.date.fromisoformat(s['trip_date']) if s['trip_date'] else now().date()
@@ -494,6 +498,8 @@ class Handler(BaseHTTPRequestHandler):
    else: self.send({'error':'Not found'},code=404); return
    self.send({'ok':True})
   except Exception as e: self.send({'error':str(e)},code=400)
+
+STATE['settings']=region_settings(STATE['settings'])
 
 if __name__=='__main__':
  raise SystemExit('Use python hosted.py for authenticated web service.')
