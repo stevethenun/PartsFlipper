@@ -12,7 +12,7 @@ PUBLIC_URL = os.environ.get('RENDER_EXTERNAL_URL', os.environ.get('FLIPPER_PUBLI
 TTL = 7 * 24 * 3600
 SESSIONS = {}; ATTEMPTS = deque(); AUTH_LOCK = app.LOCK
 COOKIE = '__Host-flipper_session'
-LOGIN = '''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101718"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><title>Parts Flipper | Sign in</title><style>*{box-sizing:border-box}body{margin:0;background:#101718;color:#e8edeb;font:16px/1.5 system-ui;min-height:100dvh;display:grid;place-items:center;padding:24px}main{width:min(100%,410px);background:#192325;border:1px solid #344543;border-radius:24px;padding:28px}img{width:64px;height:64px;border-radius:16px}h1{font-size:30px;margin:12px 0 0}p{color:#a4b4b0}label{display:block;margin:18px 0 6px}input,button{font:inherit;width:100%;padding:14px;border-radius:12px}input{background:#101718;color:#fff;border:1px solid #4c615a}button{background:#a5e6a2;color:#102219;border:0;font-weight:750;margin-top:24px}.err{color:#ffaba5}small{color:#a4b4b0}</style></head><body><main><img src="/apple-touch-icon.png" alt=""><h1>Parts Flipper</h1><p>Private sourcing dashboard · Twin Cities</p><form method="post" action="/login"><label for="u">Username</label><input id="u" name="username" autocomplete="username" autocapitalize="none" required maxlength="128"><label for="p">Password</label><input id="p" type="password" name="password" autocomplete="current-password" required maxlength="512"><div class="err" role="alert">{message}</div><button>Sign in</button></form><p><small>Find it. Pull it. Flip it.</small></p></main></body></html>'''
+LOGIN = '''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101718"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><title>Parts Flipper | Sign in</title><style>*{box-sizing:border-box}body{margin:0;background:#101718;color:#e8edeb;font:16px/1.5 system-ui;min-height:100dvh;display:grid;place-items:center;padding:24px}main{width:min(100%,410px);background:#192325;border:1px solid #344543;border-radius:24px;padding:28px}img{width:64px;height:64px;border-radius:16px}h1{font-size:30px;margin:12px 0 0}p{color:#a4b4b0}label{display:block;margin:18px 0 6px}input,button{font:inherit;width:100%;padding:14px;border-radius:12px}input{background:#101718;color:#fff;border:1px solid #4c615a}button{background:#a5e6a2;color:#102219;border:0;font-weight:750;margin-top:24px}.err{color:#ffaba5}small{color:#a4b4b0}</style></head><body><main><img src="/apple-touch-icon.png" alt=""><h1>Parts Flipper</h1><p>Private sourcing dashboard · Nationwide</p><form method="post" action="/login"><label for="u">Username</label><input id="u" name="username" autocomplete="username" autocapitalize="none" required maxlength="128"><label for="p">Password</label><input id="p" type="password" name="password" autocomplete="current-password" required maxlength="512"><div class="err" role="alert">{message}</div><button>Sign in</button></form><p><small>Find it. Pull it. Flip it.</small></p></main></body></html>'''
 
 # Keep the existing owner state untouched. Friend profiles live on the same persistent disk.
 ACCOUNTS_FILE = app.DATA/'accounts.json'
@@ -29,7 +29,15 @@ def password_hash(password,salt=None):
  return salt, hashlib.pbkdf2_hmac('sha256',password.encode(),bytes.fromhex(salt),600000).hex()
 
 def new_profile():
- return {'settings':{**app.DEFAULTS,'origin':'Twin Cities, Minnesota, USA','monitor':False,'comps_feed':''},'picks':{},'ledger':[],'comps':[]}
+ return {'settings':app.region_settings({**app.DEFAULTS,'origin':'','monitor':False,'comps_feed':''},False),'picks':{},'ledger':[],'comps':[]}
+
+# Existing accounts retain all saved data. Existing friends choose their local yards.
+for _account in ACCOUNTS.values():
+ _account['profile']['settings']=app.region_settings(_account['profile']['settings'],False)
+
+def subscriptions():
+ return set(app.STATE['settings']['selected_yards']).union(*(set(a['profile']['settings']['selected_yards']) for a in ACCOUNTS.values() if not a['disabled']))
+app.SUBSCRIPTIONS=subscriptions
 
 def merged_state(user):
  if user==OWNER: return app.STATE
@@ -102,6 +110,12 @@ class Hosted(app.Handler):
   if not self.authenticated():
    if path.startswith('/api/'): return self.send({'error':'Sign in required'},code=401)
    return self.redirect('/login')
+  if path=='/api/directory':
+   try:
+    state=parse_qs(urlparse(self.path).query).get('state',[''])[0].upper()
+    rows=app.directory(state)
+    return self.send({'yards':rows})
+   except Exception as e: return self.send({'error':str(e)},code=400)
   with AUTH_LOCK:
    user=self.user()
    if user is None: return self.redirect('/login')
@@ -146,9 +160,24 @@ class Hosted(app.Handler):
    user=self.user()
    if user is None: return self.send({'error':'Sign in required'},code=401)
    if path=='/account': return self.account_post(user)
+   if path=='/api/region': return self.region_post(user)
    if user==OWNER: return super().do_POST()
    if path=='/api/refresh': return self.send({'error':'The owner controls the shared scanner.'},code=403)
    return self.friend_post(user,path)
+ def region_post(self,user):
+  try:
+   if not self.headers.get('Content-Type','').startswith('application/json'): raise ValueError('JSON required')
+   n=int(self.headers.get('Content-Length','0'))
+   if not 0<n<=100000: raise ValueError('Invalid body size')
+   p=json.loads(self.rfile.read(n)); profile=app.STATE if user==OWNER else ACCOUNTS[user]['profile']; current=app.region_settings(profile['settings'],user==OWNER)
+   if 'add' in p:
+    if len(current['selected_yards'])>=app.MAX_SELECTED: raise ValueError('Remove a selected yard before adding another (limit six).')
+    key=app.register_yard(p['add']); p={**p,'selected_yards':list(dict.fromkeys(current['selected_yards']+[key]))}
+   profile['settings']=app.update_region(current,p)
+   if user==OWNER: app.save()
+   else: save_accounts()
+   return self.send({'ok':True})
+  except (ValueError,KeyError,TypeError,AttributeError) as e: return self.send({'error':str(e)},code=400)
  def account_post(self,user):
   try:
    if not self.headers.get('Content-Type','').startswith('application/x-www-form-urlencoded'): raise ValueError('Form required')

@@ -1,5 +1,5 @@
-"""Used Parts Flipper — local, single-user dashboard. Python 3.10+, no dependencies."""
-import argparse, csv, datetime as dt, io, json, math, os, re, statistics, threading, time
+"""Used Parts Flipper — multi-user nationwide sourcing engine. Python 3.10+, no dependencies."""
+import itertools, copy, argparse, csv, datetime as dt, io, json, math, os, re, statistics, threading, time
 from pathlib import Path
 from html.parser import HTMLParser
 from urllib.request import Request, urlopen
@@ -17,6 +17,14 @@ YARDS={
  'East Bethel':{'address':'20418 Highway 65 NE, East Bethel, MN 55011, USA','phone':'763-434-5229','slug':'u-pull-r-parts-east-bethel'},
  'Rosemount':{'address':'2985 160th Street W, Rosemount, MN 55068, USA','phone':'651-322-1800','slug':'u-pull-r-parts-rosemount'}}
 BASE='https://junkyardinventory.com/u-pull-r-parts/'
+DIRECTORY='https://junkyardinventory.com'
+LEGACY_YARDS=('East Bethel','Rosemount')
+for _y,_v in YARDS.items(): _v.update(url=BASE+_v['slug'],state='MN',name=_y)
+STATE_NAMES=dict(zip('AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY DC'.split(), 'Alabama|Alaska|Arizona|Arkansas|California|Colorado|Connecticut|Delaware|Florida|Georgia|Hawaii|Idaho|Illinois|Indiana|Iowa|Kansas|Kentucky|Louisiana|Maine|Maryland|Massachusetts|Michigan|Minnesota|Mississippi|Missouri|Montana|Nebraska|Nevada|New Hampshire|New Jersey|New Mexico|New York|North Carolina|North Dakota|Ohio|Oklahoma|Oregon|Pennsylvania|Rhode Island|South Carolina|South Dakota|Tennessee|Texas|Utah|Vermont|Virginia|Washington|West Virginia|Wisconsin|Wyoming|District of Columbia'.split('|')))
+MAX_YARDS=24
+MAX_SELECTED=6
+DIR_CACHE={}
+DIR_LOCK=threading.Lock()
 PRICE_URL='https://upullrparts.com/part-pricing/'
 DEFAULTS={'origin':os.environ.get('FLIPPER_ORIGIN','Twin Cities, Minnesota, USA'),'budget':300,'tax':7.5,'fee':13.6,'order_fee':.4,'return_reserve':8,'minimum_profit':15,'minimum_roi':40,'max_age':30,'max_per_rule':2,'fresh_comps_days':90,'allow_estimates':True,'confirmed_only':False,'start':'06:30','end':'19:00','out_east':150,'out_rose':150,'between':65,'back_east':150,'back_rose':150,'fuel':45,'admission':3.18,'lunch':30,'interval_hours':6,'monitor':False,'last_entry':'16:30','open':'09:00','close':'17:00','comps_feed':'','trip_date':''}
 LOCK=threading.RLock(); SCAN=threading.Lock(); RUNNING=False
@@ -29,6 +37,17 @@ def initial():
 STATE=load(STATEFILE) if STATEFILE.exists() else initial()
 STATE['settings']={**DEFAULTS,**STATE.get('settings',{})}
 STATE.setdefault('ledger',[])
+STATE.setdefault('catalog',{})
+YARDS.update(STATE['catalog'])
+STATE['catalog']=YARDS
+STATE.setdefault('scan_attempts',{})
+STATE['settings'].setdefault('selected_yards',list(LEGACY_YARDS))
+STATE['settings'].setdefault('yard_options',{})
+STATE['settings'].setdefault('home_zip','')
+STATE['settings'].setdefault('home_state','MN')
+STATE['settings'].setdefault('radius',100)
+SUBSCRIPTIONS=lambda: set(STATE['settings']['selected_yards'])
+
 def save():
  with LOCK:
   tmp=STATEFILE.with_suffix('.tmp'); tmp.write_text(json.dumps(STATE,indent=2),encoding='utf-8'); tmp.replace(STATEFILE)
@@ -69,6 +88,109 @@ def fetch(url, robots=True, headers=None):
   if len(b)>8_000_000: raise ValueError('Response too large')
   return b.decode('utf-8','replace')
 
+def inventory_url(value):
+ u=urlparse(str(value).strip())
+ if u.scheme!='https' or u.netloc!='junkyardinventory.com' or u.query or u.fragment or not re.fullmatch(r'/[a-z0-9-]+/[a-z0-9-]+/?',u.path): raise ValueError('Use a JunkyardInventory.com location inventory URL (chain/location).')
+ if u.path.split('/')[1] in ('locations','blogs','admin','api'): raise ValueError('Choose an actual yard inventory page, not a directory.')
+ return DIRECTORY+u.path.rstrip('/')
+
+class DirectoryCards(HTMLParser):
+ def __init__(self): super().__init__(); self.links=[]; self.href=None; self.parts=[]
+ def handle_starttag(self,t,a):
+  if t=='a': self.href=dict(a).get('href',''); self.parts=[]
+ def handle_data(self,d):
+  if self.href is not None: self.parts.append(d.strip())
+ def handle_endtag(self,t):
+  if t=='a' and self.href is not None:
+   self.links.append((self.href,' '.join(x for x in self.parts if x))); self.href=None
+
+def parse_directory(html,state):
+ p=DirectoryCards(); p.feed(html); result={}
+ for href,text in p.links:
+  if 'View Inventory' not in text or '📍' not in text: continue
+  try: url=inventory_url(DIRECTORY+href if href.startswith('/') else href)
+  except ValueError: continue
+  name,tail=text.split('📍',1); address,_,phone=tail.partition('📞'); address=address.split('View Inventory')[0].strip(); phone=phone.split('View Inventory')[0].strip()
+  if not name.strip() or not address or not re.search(r'\b'+state+r'\s*,?\s*\d{5}\b',address): continue
+  result[url]={'name':name.strip()[:120],'address':address[:240]+', USA','phone':phone[:40],'state':state,'url':url}
+ return list(result.values())
+
+def directory(state):
+ if state not in STATE_NAMES: raise ValueError('Select a US state.')
+ with DIR_LOCK:
+  cached=DIR_CACHE.get(state)
+  if cached and time.time()-cached[0]<86400: return cached[1]
+  if not STATE['settings']['monitor']: raise ValueError('Owner must enable permitted website monitoring in Settings first. Use the external directory link meanwhile.')
+  rows=parse_directory(fetch(DIRECTORY+'/locations/'+STATE_NAMES[state].lower().replace(' ','-')),state)
+  if not rows: raise ValueError('No directory cards parsed. Use the external directory and add the exact inventory link manually.')
+  DIR_CACHE[state]=(time.time(),rows); return rows
+
+def register_yard(p):
+ url=inventory_url(p['url'])
+ with LOCK:
+  for key,y in YARDS.items():
+   if y['url']==url: return key
+  if len(YARDS)>=MAX_YARDS: raise ValueError('Shared yard catalog is full (24 locations). Contact the owner.')
+  state=str(p.get('state','')).upper()
+  if state not in STATE_NAMES: raise ValueError('Choose a state.')
+  name=str(p.get('name','')).strip()[:120]; address=str(p.get('address','')).strip()[:240]; phone=str(p.get('phone','')).strip()[:40]
+  if not name or not address: raise ValueError('Yard name and address required.')
+  # Stable identifiers preserve existing picks; no one can overwrite another yard's metadata.
+  key=name+' ('+state+')'; suffix=url.split('/')[-1]
+  if key in YARDS: key+=' — '+suffix
+  if key in YARDS: raise ValueError('Duplicate yard identifier.')
+  YARDS[key]={'name':name,'address':address,'phone':phone,'state':state,'url':url,'slug':suffix}
+  STATE['status'][key]={'state':'Awaiting first scan','count':0,'last_success':''}; save(); return key
+
+def region_settings(s, default_legacy=True):
+ s={**DEFAULTS,**s}; s.setdefault('selected_yards',list(LEGACY_YARDS) if default_legacy else []); s.setdefault('yard_options',{}); s.setdefault('home_zip',''); s.setdefault('home_state','MN' if default_legacy else ''); s.setdefault('radius',100)
+ return s
+
+def yard_option(s,y):
+ legacy=y in LEGACY_YARDS; east=y=='East Bethel'
+ base={'out':s['out_east'] if east else s['out_rose'] if legacy else 45,'back':s['back_east'] if east else s['back_rose'] if legacy else 45,'open':s['open'],'last_entry':s['last_entry'],'close':s['close'],'admission':s['admission'] if legacy else 0,'miles':None,'prices':{},'verified':legacy}
+ return {**base,**s.get('yard_options',{}).get(y,{})}
+
+def update_region(s,p):
+ result=region_settings(s)
+ for key in ('home_zip','home_state'):
+  if key in p: result[key]=str(p[key]).strip().upper()
+ if result['home_zip'] and not re.fullmatch(r'\d{5}',result['home_zip']): raise ValueError('Enter a 5-digit US ZIP code.')
+ if result['home_state'] and result['home_state'] not in STATE_NAMES: raise ValueError('Invalid state.')
+ if 'radius' in p: result['radius']=int(valid_number(p['radius'],5,500))
+ if 'origin' in p: result['origin']=str(p['origin']).strip()[:300]
+ if 'selected_yards' in p:
+  selected=p['selected_yards']
+  if not isinstance(selected,list) or len(selected)>MAX_SELECTED or any(not isinstance(y,str) or y not in YARDS for y in selected): raise ValueError('Select up to six supported yards.')
+  result['selected_yards']=list(dict.fromkeys(selected))
+ if 'yard_options' in p:
+  incoming=p['yard_options']; options=copy.deepcopy(result['yard_options'])
+  if not isinstance(incoming,dict) or len(incoming)>MAX_SELECTED: raise ValueError('Invalid yard settings')
+  for y,v in incoming.items():
+   if y not in result['selected_yards'] or not isinstance(v,dict): raise ValueError('Select yard first.')
+   o=yard_option(result,y)
+   for k in ('out','back','admission','miles'):
+    if k in v: o[k]=None if k=='miles' and v[k] in ('',None) else valid_number(v[k],0,1000)
+   for k in ('open','last_entry','close'):
+    if k in v:
+     if not re.fullmatch(r'(?:[01]\d|2[0-3]):[0-5]\d',str(v[k])): raise ValueError('Invalid time')
+     o[k]=v[k]
+   if not mins(o['open'])<=mins(o['last_entry'])<=mins(o['close']): raise ValueError('Invalid yard hours')
+   if 'verified' in v:
+    if not isinstance(v['verified'],bool): raise ValueError('Confirm yard hours and travel settings')
+    o['verified']=v['verified']
+   if o['verified'] and y not in LEGACY_YARDS and o['miles'] is None: raise ValueError('Enter one-way driving miles before confirming yard settings.')
+   if 'prices' in v:
+    if not isinstance(v['prices'],dict): raise ValueError('Invalid prices')
+    prices={}
+    for k,price in v['prices'].items():
+     if k not in {r['pricekey'] for r in RULES}: raise ValueError('Unknown price label')
+     if price not in ('',None): prices[k]=valid_number(price,0.01,5000)
+    o['prices']=prices
+   options[y]=o
+  result['yard_options']=options
+ return result
+
 def iso_date(s):
  for fmt in ('%Y-%m-%d','%m/%d/%Y','%m/%d/%y'):
   try: return dt.datetime.strptime(s.strip(),fmt).date().isoformat()
@@ -90,16 +212,20 @@ def parse_inventory(html,yard):
  return rows,n,total
 
 def scan_yard(yard):
- url=BASE+YARDS[yard]['slug']; rows,pages,total=parse_inventory(fetch(url),yard)
- if not rows or pages is None or total is None or pages>60: raise ValueError('Unexpected inventory layout/count; retained previous snapshot')
+ url=YARDS[yard]['url']; first=fetch(url); rows,pages,total=parse_inventory(first,yard); raw=inventory_row_count(first)
+ if pages is None or total is None or pages>60 or (total and not raw): raise ValueError('Unexpected inventory layout/count; retained previous snapshot')
  for page in range(2,pages+1):
   time.sleep(1.1)
-  new,n,t=parse_inventory(fetch(url+'?'+urlencode({'page':page})),yard)
-  if not new or t!=total: raise ValueError('Inventory changed while paging; try next scan')
-  rows+=new
+  page_html=fetch(url+'?'+urlencode({'page':page})); new,n,t=parse_inventory(page_html,yard); count=inventory_row_count(page_html)
+  if not count or t!=total: raise ValueError('Inventory changed while paging; try next scan')
+  rows+=new; raw+=count
  unique={r['vin']:r for r in rows}
- if len(unique)!=total: raise ValueError(f'Incomplete snapshot: {len(unique)} unique of {total}; no replacement')
- return list(unique.values())
+ if raw!=total or len(unique)!=len(rows): raise ValueError(f'Incomplete or duplicate snapshot: {raw} table rows of {total}; no replacement')
+ if total and not unique: raise ValueError('No usable VIN/date rows; retained snapshot')
+ return list(unique.values()), total-len(unique)
+
+def inventory_row_count(html):
+ p=Tables(); p.feed(html); return sum(len(r)>=7 and bool(re.fullmatch(r'\d{4}',r[0])) for r in p.rows)
 
 def parse_prices(html):
  p=Tables();p.feed(html); text=' '.join(p.text); result={}
@@ -136,28 +262,33 @@ def import_comps(text):
   STATE['comps']=list(d.values()); save()
  return len(rows)
 
-def refresh():
+def refresh(only_yards=None):
  global RUNNING
  if not SCAN.acquire(blocking=False): return
  RUNNING=True
  try:
   with LOCK: opts=STATE['settings'].copy(); STATE['scan_at']=now().isoformat(); save()
   if opts['monitor']:
-   for yard in YARDS:
+   with LOCK: targets=sorted(SUBSCRIPTIONS() & set(YARDS))
+   if only_yards is not None: targets=[y for y in targets if y in only_yards]
+   for yard in targets:
+    with LOCK: STATE['scan_attempts'][yard]=now().isoformat(); STATE['status'].setdefault(yard,{'state':'Awaiting first scan','count':0,'last_success':''}); save()
     try:
-     rows=scan_yard(yard)
+     rows,omitted=scan_yard(yard)
      with LOCK:
       old={v['vin'] for v in STATE['vehicles'] if v['yard']==yard}; fresh={v['vin'] for v in rows}
       STATE['vehicles']=[v for v in STATE['vehicles'] if v['yard']!=yard]+rows
-      STATE['status'][yard]={'state':'Full snapshot retrieved','count':len(rows),'last_success':now().isoformat(),'new':len(fresh-old),'removed':len(old-fresh)}; save()
+      STATE['status'][yard]={'state':'Full snapshot retrieved'+(f' ({omitted} invalid VIN/date rows omitted)' if omitted else ''),'count':len(rows),'omitted':omitted,'last_success':now().isoformat(),'new':len(fresh-old),'removed':len(old-fresh)}; save()
      log(f'{yard}: {len(rows)} vehicles; {len(fresh-old)} newly observed, {len(old-fresh)} no longer listed')
     except Exception as e:
      with LOCK: STATE['status'][yard]['state']='Refresh failed — previous data retained'; save()
      log(f'{yard}: {e}')
    try:
+    if not set(targets)&set(LEGACY_YARDS): raise LookupError('No Minnesota yard selected for this scan')
     prices=parse_prices(fetch(PRICE_URL))
     with LOCK: STATE['prices'].update(prices); STATE['pricing_status']=f'{len(prices)} labels refreshed {now().isoformat(timespec="minutes")}'; save()
     log(f'Updated {len(prices)} catalog prices')
+   except LookupError: pass
    except Exception as e: log('Pricing refresh: '+str(e))
   else: log('Inventory monitoring disabled in settings; no website requests')
   try:
@@ -172,8 +303,13 @@ def refresh():
 
 def scheduler():
  while True:
-  with LOCK: stamp=STATE['scan_at']; enabled=STATE['settings']['monitor'] or bool(STATE['settings']['comps_feed']) or (DATA/'sold_comps.csv').exists(); hours=STATE['settings']['interval_hours']
-  if enabled and (not stamp or (now()-dt.datetime.fromisoformat(stamp)).total_seconds()>=hours*3600): refresh()
+  try:
+   with LOCK:
+    stamp=STATE['scan_at']; opts=STATE['settings']; hours=opts['interval_hours']; cutoff=hours*3600
+    due={y for y in SUBSCRIPTIONS() if y in YARDS and (not STATE['scan_attempts'].get(y) or (now()-dt.datetime.fromisoformat(STATE['scan_attempts'][y])).total_seconds()>=cutoff)} if opts['monitor'] else set()
+    feed_due=(bool(opts['comps_feed']) or (DATA/'sold_comps.csv').exists()) and (not stamp or (now()-dt.datetime.fromisoformat(stamp)).total_seconds()>=cutoff)
+   if due or feed_due: refresh(due)
+  except Exception as e: log('Scheduler: '+str(e))
   time.sleep(20)
 
 def match(v,r):
@@ -191,6 +327,7 @@ def opportunities(s, state=None):
  day=dt.date.fromisoformat(s['trip_date']) if s['trip_date'] else now().date()
  result=[]
  for v in state['vehicles']:
+  if v['yard'] not in s.get('selected_yards',LEGACY_YARDS): continue
   days=age(v['added'],day)
   if days<0 or days>s['max_age']: continue
   for r in RULES:
@@ -202,12 +339,14 @@ def opportunities(s, state=None):
    else: sale=r['estimate']; evidence='Estimate only'; confidence=.35
    if s['confirmed_only'] and not confirmed: continue
    if not s['allow_estimates'] and not usable: continue
-   cost=state['prices'].get(r['pricekey'],r['cost']); landed=round(cost*(1+s['tax']/100),2); fee=round(sale*s['fee']/100+s['order_fee'],2); reserve=round(sale*s['return_reserve']/100,2)
+   yo=yard_option(s,v['yard']); local=yo['prices'].get(r['pricekey']); legacy=v['yard'] in LEGACY_YARDS
+   price_known=local is not None or legacy
+   cost=local if local is not None else state['prices'].get(r['pricekey'],r['cost']) if legacy else r['cost']; landed=round(cost*(1+s['tax']/100),2); fee=round(sale*s['fee']/100+s['order_fee'],2); reserve=round(sale*s['return_reserve']/100,2)
    profit=round(sale-landed-r['shipping']-fee-reserve,2); roi=round(100*profit/landed,1)
    score=round(profit/max(5,r['minutes'])*confidence*(1+max(0,7-days)*.04),3)
-   ident=v['yard']+'|'+v['vin']+'|'+r['id']; query=r['query'] if r['model']!='*' else f"{v['year']} {v['model']} owner manual OEM"
+   ident=v['yard']+'|'+v['vin']+'|'+r['id']; query=r['query'] if r['model']!='*' else f"{v['year']} {v.get('make','')} {v['model']} owner manual OEM"
    picked=state['picks'].get(ident,'')
-   result.append(dict(id=ident,rule_id=r['id'],yard=v['yard'],vehicle=f"{v['year']} {v['model']}",vin=v['vin'],row=v['row'],color=v['color'],added=v['added'],age=days,part=r['part'],cost=cost,landed=round(landed,2),sale=sale,shipping=r['shipping'],fees=round(fee,2),reserve=round(reserve,2),profit=profit,roi=roi,score=score,minutes=r['minutes'],tools=r['tools'],location=r['location'],check=r['check'],evidence=evidence,comps=sorted(comps,key=lambda x:x['sold_date'],reverse=True),confirmed=len(confirmed),count=len(usable),latest=max((c['sold_date'] for c in usable),default=''),sold_url=sold_link(query),picked=picked,price_source='Refreshed label' if r['pricekey'] in state['prices'] else 'Baseline / verify checkout',eligible=profit>=s['minimum_profit'] and roi>=s['minimum_roi'] and picked not in ('purchased','skip')))
+   result.append(dict(id=ident,rule_id=r['id'],yard=v['yard'],vehicle=f"{v['year']} {v['model']}",vin=v['vin'],row=v['row'],color=v['color'],added=v['added'],age=days,part=r['part'],cost=cost,landed=round(landed,2),sale=sale,shipping=r['shipping'],fees=round(fee,2),reserve=round(reserve,2),profit=profit,roi=roi,score=score,minutes=r['minutes'],tools=r['tools'],location=r['location'],check=r['check'],evidence=evidence,comps=sorted(comps,key=lambda x:x['sold_date'],reverse=True),confirmed=len(confirmed),count=len(usable),latest=max((c['sold_date'] for c in usable),default=''),sold_url=sold_link(query),picked=picked,price_source='User-entered local price' if local is not None else ('Refreshed Minnesota label' if r['pricekey'] in state['prices'] else 'Minnesota baseline / verify checkout') if legacy else 'UNKNOWN local price — reference only; excluded from plan',price_known=price_known,eligible=price_known and profit>=s['minimum_profit'] and roi>=s['minimum_roi'] and picked not in ('purchased','skip')))
  return sorted(result,key=lambda x:(x['eligible'],x['score']),reverse=True)
 
 def mins(x): h,m=map(int,x.split(':')); return h*60+m
@@ -215,43 +354,44 @@ def clock(x): return f'{int(x)//60:02d}:{int(x)%60:02d}'
 def route_url(order,s):
  return 'https://www.google.com/maps/dir/?'+urlencode({'api':1,'origin':s['origin'],'destination':s['origin'],'waypoints':'|'.join(YARDS[y]['address'] for y in order),'travelmode':'driving'})
 def plan(s,ops):
- # Evaluate both orders and each single yard. Greedy risk-adjusted selection with shared constraints.
- results=[]
- for order in [('East Bethel',),('Rosemount',),('East Bethel','Rosemount'),('Rosemount','East Bethel')]:
-  start=mins(s['start']); end=mins(s['end']); opening=mins(s['open']); close=mins(s['close']); last=mins(s['last_entry']); back=s['back_east'] if order[-1]=='East Bethel' else s['back_rose']; out=s['out_east'] if order[0]=='East Bethel' else s['out_rose']
-  current=max(start+out,opening); deadline=min(close,end-back)-15
-  budget=s['budget']; chosen=[]; stops=[]; counts={}; viable=True
-  for idx,y in enumerate(order):
-   if current>last or current>=deadline: viable=False; break
-   rest=len(order)-idx-1; available=deadline-current-rest*(s['between']+s['lunch']+15)
-   allot=available if not rest else int(available*.58)
-   if allot<10: viable=False; break
-   candidates=[o for o in ops if o['yard']==y and o['eligible']]; picks=[]; used=0; vins=set()
-   for o in candidates:
-    overhead=0 if o['vin'] in vins else 5
-    if o['landed']>budget+1e-6 or used+o['minutes']+overhead>allot or counts.get(o['rule_id'],0)>=s['max_per_rule']: continue
-    budget-=o['landed']; used+=o['minutes']+overhead; counts[o['rule_id']]=counts.get(o['rule_id'],0)+1; picks.append(o); vins.add(o['vin'])
-   if not picks: viable=False; break
-   # Cluster numerically by row; within a vehicle, highest score first. No yard layout claim.
-   picks.sort(key=lambda o:(int(o['row']) if o['row'].isdigit() else 99999,o['row'],o['vin'],-o['score']))
-   stops.append({'yard':y,**YARDS[y],'arrive':clock(current),'depart':clock(current+used+15),'minutes':used,'parts':picks})
-   chosen+=picks; current+=used+15
-   if rest: current+=s['between']+s['lunch']
-  if not viable or current+back>end: continue
-  trip=s['fuel']+s['admission']*len(order); profit=round(sum(o['profit'] for o in chosen)-trip,2); adjusted=sum(o['profit']*({'Confirmed':1,'Displayed sale':.65,'Estimate only':.35}[o['evidence']]) for o in chosen)-trip
-  results.append({'order':order,'stops':stops,'depart':s['start'],'return':clock(current+back),'cost':round(sum(o['landed'] for o in chosen),2),'revenue':round(sum(o['sale'] for o in chosen),2),'profit':profit,'trip_cost':trip,'adjusted':round(adjusted,2),'tools':sorted(set(['Safety glasses','Cut-resistant gloves','Flashlight','Fastener bags','Phone + battery','Cash for gate','Warm clothing / boots']+[t for o in chosen for t in o['tools'] if t!='None'])),'parts':len(chosen),'url':route_url(order,s),'estimated_only':sum(o['evidence']=='Estimate only' for o in chosen)})
+ results=[]; selected=[y for y in s.get('selected_yards',LEGACY_YARDS) if y in YARDS and yard_option(s,y)['verified'] and (yard_option(s,y)['miles'] is None or yard_option(s,y)['miles']<=s.get('radius',100))]
+ by_yard={y:[o for o in ops if o['yard']==y and o['eligible']] for y in selected}
+ # Evaluate up to three stops among up to six selected yards, using explicit travel estimates.
+ for n in range(1,min(3,len(selected))+1):
+  for order in itertools.permutations(selected,n):
+   start=mins(s['start']); end=mins(s['end']); first=yard_option(s,order[0]); back=yard_option(s,order[-1])['back']; current=start+first['out']; budget=s['budget']; chosen=[]; stops=[]; counts={}; viable=True
+   for idx,y in enumerate(order):
+    yo=yard_option(s,y); current=max(current,mins(yo['open'])); rest=len(order)-idx-1; deadline=min(mins(yo['close']),end-back-rest*(s['between']+s['lunch']+15))-15
+    if current>mins(yo['last_entry']) or current>=deadline: viable=False; break
+    available=deadline-current; allot=available if not rest else int(available/(rest+1))
+    if allot<10: viable=False; break
+    candidates=by_yard[y]; picks=[]; used=0; vins=set()
+    for o in candidates:
+     overhead=0 if o['vin'] in vins else 5
+     if o['landed']>budget+1e-6 or used+o['minutes']+overhead>allot or counts.get(o['rule_id'],0)>=s['max_per_rule']: continue
+     budget-=o['landed']; used+=o['minutes']+overhead; counts[o['rule_id']]=counts.get(o['rule_id'],0)+1; picks.append(o); vins.add(o['vin'])
+    if not picks: viable=False; break
+    picks.sort(key=lambda o:(int(o['row']) if o['row'].isdigit() else 99999,o['row'],o['vin'],-o['score']))
+    stops.append({'yard':y,**YARDS[y],'arrive':clock(current),'depart':clock(current+used+15),'minutes':used,'parts':picks})
+    chosen+=picks; current+=used+15
+    if rest: current+=s['between']+s['lunch']
+   if not viable or current+back>end: continue
+   trip=s['fuel']+sum(yard_option(s,y)['admission'] for y in order); profit=round(sum(o['profit'] for o in chosen)-trip,2); adjusted=sum(o['profit']*({'Confirmed':1,'Displayed sale':.65,'Estimate only':.35}[o['evidence']]) for o in chosen)-trip
+   results.append({'order':order,'stops':stops,'depart':s['start'],'return':clock(current+back),'cost':round(sum(o['landed'] for o in chosen),2),'revenue':round(sum(o['sale'] for o in chosen),2),'profit':profit,'trip_cost':trip,'adjusted':round(adjusted,2),'tools':sorted(set(['Safety glasses','Cut-resistant gloves','Flashlight','Fastener bags','Phone + battery','Cash for gate','Weather-appropriate clothing / boots']+[t for o in chosen for t in o['tools'] if t!='None'])),'parts':len(chosen),'url':route_url(order,s),'estimated_only':sum(o['evidence']=='Estimate only' for o in chosen)})
  results.sort(key=lambda x:x['adjusted'],reverse=True)
- return {'best':results[0] if results else None,'alternatives':results,'method':'Greedy risk-adjusted profit within time, budget, arrival cutoffs and duplicate caps; no live traffic or physical yard map.','date':s['trip_date'] or now().date().isoformat()}
+ return {'best':results[0] if results else None,'alternatives':results[:12],'method':'Greedy risk-adjusted selection, up to three yards; user-entered travel times, no live traffic or physical yard map.','date':s['trip_date'] or now().date().isoformat()}
 
 def view(state=None):
  state=STATE if state is None else state
  with LOCK:
-  s=state['settings'].copy(); ops=opportunities(s,state); p=plan(s,ops)
-  return {'settings':s,'vehicles':state['vehicles'],'opportunities':ops,'plan':p,'status':state['status'],'pricing_status':state['pricing_status'],'log':state['log'][:30],'running':RUNNING,'last_scan':state['scan_at'],'comps':state['comps'],'rules':RULES,'ledger':state['ledger'],'today':now().date().isoformat(),'sources':{**{k:BASE+v['slug'] for k,v in YARDS.items()},'official_inventory':'https://upullrparts.com/inventory/','pricing':PRICE_URL}}
+  s=region_settings(state['settings']); selected=set(s['selected_yards']); vehicles=[v for v in state['vehicles'] if v['yard'] in selected]; ops=opportunities(s,{**state,'vehicles':vehicles}); p=plan(s,ops)
+  status={y:state['status'].get(y,{'state':'Awaiting first scan','count':0,'last_success':''}) for y in s['selected_yards'] if y in YARDS}
+  catalog={y:{**v,'options':yard_option(s,y)} for y,v in YARDS.items() if y in selected}
+  return {'settings':s,'vehicles':vehicles,'opportunities':ops,'plan':p,'status':status,'catalog':catalog,'states':STATE_NAMES,'pricekeys':sorted({r['pricekey'] for r in RULES}),'pricing_status':state['pricing_status'] if selected&set(LEGACY_YARDS) else 'Enter local prices per yard; Minnesota prices are not applied as known prices.','log':state['log'][:30],'running':RUNNING,'last_scan':state['scan_at'],'comps':state['comps'],'rules':RULES,'ledger':state['ledger'],'today':now().date().isoformat(),'sources':{**{k:v['url'] for k,v in catalog.items()},'directory':DIRECTORY+'/locations','official_inventory':'https://upullrparts.com/inventory/' if selected&set(LEGACY_YARDS) else '', 'pricing':PRICE_URL if selected&set(LEGACY_YARDS) else ''}}
 
 def validated_settings(p, current):
  with LOCK:
-  s=current.copy()
+  s=region_settings(current)
   for k,v in p.items():
    if k not in DEFAULTS: continue
    if isinstance(DEFAULTS[k],bool):
