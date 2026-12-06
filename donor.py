@@ -101,6 +101,9 @@ def report(state,anchor):
   candidates.append({**row,'tier':tier,'known_net':known,'donor_cap':tentative_cap,'additional_sales':historical})
  candidates.sort(key=lambda o:(o['tier']!='priced',not o['known_net'],not o['count'],-o['profit'] if o['known_net'] else 0,
       -o['count'],o['minutes'],o['part']))
- return {'vehicle':v,'profile':profile,'anchor':chosen,'backups':candidates[:18],
+ # Automatically found exact-number ideas can appear as watch leads even
+ # before they are curated into the dedicated route/yard pricing rules.
+ discoveries=[f for f in app.sweep_view({**state,'vehicles':[matchrow]},findings_only=True)['findings'] if f['matching_donors']]
+ return {'vehicle':v,'profile':profile,'anchor':chosen,'backups':candidates[:18],'discoveries':discoveries[:8],
         'source':VIN_URL+urlencode({'VIN':v['vin']}),
         'yard_status':state['status'].get(v['yard'],{}),'has_more':len(candidates)>18}

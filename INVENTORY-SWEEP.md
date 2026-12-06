@@ -1,0 +1,65 @@
+# Yard sweep: original research from the cars actually listed
+
+**Yard sweep** builds its queue from VIN-bearing inventory rows in your selected
+yards and donor age window. It's a queue, not a claim that every eBay result has
+been searched. A make/model/model-year and search phrase are grouped to avoid
+researching a dozen similar cars separately. Existing watch rules get a known
+part lane; the discovery lane covers 24 component categories, from ABS and
+option-specific lighting to roof consoles, wheel caps and interior trim.
+
+The first live pass (December 6) loaded 2,751 unique usable inventory rows from
+East Bethel (220), Rosemount (242), Pick Your Part Memphis (1,033), and
+Pull-A-Part Memphis (1,256). There were 1,794 within the CLI's 45-day window.
+The app's display follows each account's donor-age setting. Duplicate VIN rows
+are not duplicate cars. A yard lists vehicles, not which parts are still there.
+
+## Morning research instructions
+
+From a current checkout, an isolated read-only queue:
+
+```sh
+FLIPPER_DATA_DIR="$(mktemp -d)" python morning_sweep.py --live --city all --age 45 --budget 96 > /tmp/parts-sweep.json
+```
+
+Existing online inventory rules and source protections are respected. The
+script fetches yard snapshots/prices and this project's public evidence files;
+it **does not** scrape eBay or YouTube. A source outage is reported, and any
+fallback rows are not marked newly checked. Query lanes are rotation-ranked
+and clearly distinguished from actual researched outcomes. Launch a paid-data
+integration only after permission and an approved feed; none is required for
+the existing evidence workflow.
+
+- Start with the query queue and an exact, recent sold sample from currently
+  accessible pages. Never use ordinary asks, wrong revisions/options,
+  remanufactured units, missing components, counterfeit parts, or bundled
+  prices as exact used-unit evidence. Keep a hidden Best Offer out of dollars.
+- Prefer exact part label, matching trim/side, chronological comparable dates,
+  and an identified donor. Use NHTSA VIN decode where necessary, keeping in mind
+  that the VIN does not reveal every option or what's still installed.
+- Validate each yard price separately. Core, tax, checkout add-ons, selling
+  fees, shipping/packaging and returns all reduce modeled profit. The tool
+  uses lower observations and a return reserve; don't extrapolate demand
+  percentages from a few indexed pages.
+- Same-car discoveries also show in **Decode VIN & backup pulls** where the
+  model/year matches. These new leads don't move automatically into a route;
+  established rules retain their existing requirements.
+
+Update existing exact rules in `daily_sold_comps.csv` on branch **sold-data**.
+New discoveries, catalog observations and coverage go to
+`sweep_market.json` on that same branch. Its validated starter example is
+`sweep_market_seed.json`. The application keeps last good evidence if the
+remote file is invalid or unavailable. Only actual research outcomes get
+entries in `checked_jobs`. Public creator leads can go into
+`creator_sources` with the source URL and the publicly visible suggestion.
+The board doesn't scrape, copy or purchase private paid lists.
+
+The free [eBay Product Research help](https://www.ebay.com/help/selling/selling-tools/product-research?id=4853)
+describes how a seller can see the actual Best Offer prices and research a longer
+window. This workflow uses public observations and does not claim to have that
+account-level data or complete platform-wide sales counts.
+
+For independent public cross-checks, see the provenance on
+[UPullScan](https://upullscan.com/about) and its
+[Pull-A-Part Memphis page](https://upullscan.com/y/pull-a-part-memphis-memphis-tn/).
+Its own estimated parts totals are not independent confirmations of every sold
+price, fitment, availability or your actual net; don't copy the whole dataset.

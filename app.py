@@ -2,6 +2,7 @@
 import itertools, copy, argparse, csv, datetime as dt, io, json, math, os, re, statistics, threading, time
 from pathlib import Path
 import premium
+import sweep
 from html.parser import HTMLParser
 from urllib.request import Request, urlopen
 from urllib.parse import urlencode, urlparse
@@ -372,14 +373,17 @@ def parse_memphis_prices(html,yard):
  p=Tables(); p.feed(html); rows={}
  wanted={x.upper():x for x in spec['map'].values()}
  def dollars(v):
-  if not v.strip(): return 0.0
+  if v.strip() in ('','-','—','–'): return 0.0
   if not re.fullmatch(r'\$[\d,]+\.\d{2}',v.strip()): raise ValueError('Unrecognized price cell')
   return float(v.strip()[1:].replace(',',''))
  for row in p.rows:
-  if len(row)!=3: continue
+  if len(row)!=3 and not (yard=='Pick Your Part Memphis' and len(row)>=4): continue
   label=row[0].strip().upper()
   if label not in wanted: continue
-  base=dollars(row[1]); core=dollars(row[2])
+  # PYP official catalog displays total / base / core / optional guarantee.
+  # Never use the headline total as the base and add the core a second time.
+  base_i,core_i=(2,3) if yard=='Pick Your Part Memphis' and len(row)>=4 else (1,2)
+  base=dollars(row[base_i]); core=dollars(row[core_i])
   if base<=0: raise ValueError('Invalid base price')
   rows[wanted[label]]=[base,core]
  if not set(wanted.values())<=set(rows): raise ValueError('Price catalog incomplete; retained previous snapshot')
@@ -397,7 +401,22 @@ def refresh_memphis_prices(yard):
 COMP_LOCK=threading.Lock()
 COMP_TTL=600
 DAILY_COMP_FEED='https://raw.githubusercontent.com/stevethenun/PartsFlipper/sold-data/daily_sold_comps.csv'
+SWEEP_FEED='https://raw.githubusercontent.com/stevethenun/PartsFlipper/sold-data/sweep_market.json'
+SWEEP_CREATOR_LEADS=load(ROOT/'sweep_creators.json')
+STATE.setdefault('sweep_market',sweep.feed((ROOT/'sweep_market_seed.json').read_text(encoding='utf-8'),now().date()))
+
 STATE.setdefault('comp_refresh',{'attempt':'','success':'','state':'Not checked','rows':0})
+def refresh_sweep():
+ try:
+  result=sweep.feed(fetch(SWEEP_FEED,robots=False),now().date())
+  with LOCK:
+   if result['checked']>=STATE.get('sweep_market',{}).get('checked',''):
+    STATE['sweep_market']=result
+   save()
+ except Exception:
+  # A missing or invalid research file must not wipe previous verified evidence.
+  pass
+
 def refresh_comps():
  if not COMP_LOCK.acquire(blocking=False): return
  try:
@@ -423,7 +442,9 @@ def refresh_comps():
   except Exception:
    with LOCK:
     STATE['comp_refresh'].update(state='Comps file/feed refresh failed — saved comps retained'); save()
- finally: COMP_LOCK.release()
+ finally:
+  refresh_sweep()
+  COMP_LOCK.release()
 
 def request_comp_refresh():
  if COMP_LOCK.locked(): return
@@ -624,6 +645,46 @@ def view(state=None):
   status={y:state['status'].get(y,{'state':'Awaiting first scan','count':0,'last_success':''}) for y in s['selected_yards'] if y in YARDS}
   catalog={y:{**v,'options':yard_option(s,y)} for y,v in YARDS.items() if y in selected}
   return {'comp_refresh':{**state.get('comp_refresh',{}),'configured':bool(DAILY_COMP_FEED or STATE['settings']['comps_feed'] or (DATA/'sold_comps.csv').exists()),'running':COMP_LOCK.locked()},'trip_cities':TRIP_CITIES,'settings':s,'vehicles':vehicles,'opportunities':ops,'premium_watchlist':premium_watchlist(s,state,dt.date.fromisoformat(s['trip_date']) if s['trip_date'] else now().date()),'plan':p,'status':status,'catalog':catalog,'local_price_catalogs':{y:{'url':MEMPHIS_CATALOGS[y]['url'],'date':state.get('memphis_price_catalogs',{}).get(y,{}).get('date',MEMPHIS_CATALOGS[y]['date']),'mapped_rules':len(MEMPHIS_CATALOGS[y]['map'])} for y in selected if y in MEMPHIS_CATALOGS},'states':STATE_NAMES,'pricekeys':sorted({r['pricekey'] for r in RULES}),'pricing_status':state['pricing_status'] if selected&set(LEGACY_YARDS) else 'Memphis: published catalog references with core included when mapped. Unmatched parts require local prices. Check official checkout fees.','log':state['log'][:30],'running':RUNNING,'last_scan':state['scan_at'],'comps':state['comps'],'rules':RULES,'ledger':state['ledger'],'today':now().date().isoformat(),'sources':{**{k:v['url'] for k,v in catalog.items()},'directory':DIRECTORY+'/locations','official_inventory':'https://upullrparts.com/inventory/' if selected&set(LEGACY_YARDS) else '', 'pricing':PRICE_URL if selected&set(LEGACY_YARDS) else ''}}
+
+def sweep_view(state, findings_only=False):
+ s=region_settings(state['settings'])
+ market=state.get('sweep_market',{})
+ selected=set(s['selected_yards'])
+ rows=[v for v in state['vehicles'] if v['yard'] in selected]
+ def matcher(v,r): return bool(premium.model_match(v,r)) if r.get('premium') else match(v,r)
+ day=now().date()
+ counts,exact,discovery=({},[],[]) if findings_only else sweep.rollup(rows,RULES,state['comps'],state['status'],market,day,s['max_age'],matcher)
+ jobs=exact[:72]+discovery[:108]
+ for j in jobs: j['sold_url']=sweep.sold_url(j['query'])
+ findings=[]
+ for r in market.get('discoveries',[]):
+  hit=[v for v in rows if 0<=age(v['added'],day)<=s['max_age'] and sweep.matches_discovery(v,r)]
+  comps=[c for c in r['sales'] if 0<=age(c['sold_date'],day)<=s['fresh_comps_days'] and
+         (not s['confirmed_only'] or c['status']=='confirmed')]
+  m=premium.market(comps,r['shipping'],s,10)
+  options=[]
+  for v in sorted(hit,key=lambda v:v['added'],reverse=True)[:8]:
+   y=v['yard']
+   local=yard_option(s,y)['prices'].get(r['yard_label']) if r['yard_label'] else None
+   posted=state['prices'].get(r['yard_label']) if r['yard_label'] and y in LEGACY_YARDS else None
+   price_snapshot=market.get('yard_prices',{}).get(y,{}).get(r['yard_label'])
+   if posted is None and price_snapshot: posted=price_snapshot[0]+(price_snapshot[1] or 0)
+   cost=local if local is not None else posted
+   landed=round(cost*(1+s['tax']/100),2) if cost is not None else None
+   # Yard catalog categories may not cover all options in a complete assembly.
+   net=round(m['available']-landed,2) if m and m['repeats']>=3 and landed is not None else None
+   options.append(dict(yard=y,row=v['row'],vin=v['vin'],vehicle=f"{v['year']} {v['model']}",added=v['added'],
+    source_url=v.get('source_url',YARDS[y]['url']),landed=landed,net=net,
+    price_note='User-entered checkout estimate' if local is not None else
+     'Catalog estimate incl. stated core; verify fees' if price_snapshot and price_snapshot[1] is not None else
+     'Catalog cost may not include core/fees' if posted is not None else 'Get a yard quote'))
+  findings.append({**r,'market':{k:v for k,v in m.items() if k!='comps'} if m else None,
+    'matching_donors':len(hit),'matches':options,'sold_url':sweep.sold_url(r['make']+' '+r['model']+' '+r['part_number']+' OEM used')})
+ findings.sort(key=lambda x:(bool(x['matching_donors']),bool(x['market'] and x['market']['repeats']>=3),
+   x['market']['checkout_cap'] if x['market'] else 0),reverse=True)
+ creators={c['url']:c for c in SWEEP_CREATOR_LEADS+market.get('creator_sources',[])}
+ return {'coverage':counts,'jobs':jobs,'findings':findings,'creators':list(creators.values()),
+   'market_checked':market.get('checked'),'scanned_yards':market.get('scanned_yards',{}),'completed_jobs':len(market.get('checked_jobs',{})),'as_of':day.isoformat()}
 
 def validated_settings(p, current):
  with LOCK:

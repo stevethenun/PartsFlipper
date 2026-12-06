@@ -135,6 +135,7 @@ class Hosted(app.Handler):
    user=self.user()
    if user is None: return self.redirect('/login')
    if path=='/account': return self.send(account_html(user),'text/html; charset=utf-8')
+   if path=='/api/sweep': return self.send(app.sweep_view(merged_state(user)))
    if path in ('/api/state','/api/export'):
     if path=='/api/state': app.request_comp_refresh()
     data=app.view(merged_state(user)); data['account']={'username':USERNAME if user==OWNER else ACCOUNTS[user]['name'],'owner':user==OWNER}
