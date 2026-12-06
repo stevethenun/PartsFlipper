@@ -366,6 +366,42 @@ def refresh_memphis_prices(yard):
   save()
  log(f'{yard}: refreshed {len(rows)} mapped local price categories')
 
+# A separate, throttled sold-feed refresh never blocks dashboard loading.
+COMP_LOCK=threading.Lock()
+COMP_TTL=600
+STATE.setdefault('comp_refresh',{'attempt':'','success':'','state':'Not checked','rows':0})
+def refresh_comps():
+ if not COMP_LOCK.acquire(blocking=False): return
+ try:
+  with LOCK:
+   status=STATE['comp_refresh']; opts=STATE['settings'].copy()
+   if status.get('attempt') and (now()-dt.datetime.fromisoformat(status['attempt'])).total_seconds()<COMP_TTL: return
+   inbox=DATA/'sold_comps.csv'
+   configured=bool(opts['comps_feed'] or inbox.exists())
+   status.update(attempt=now().isoformat(),state='Checking authorized sources' if configured else 'No live sold feed configured')
+   save()
+  if not configured: return
+  count=0
+  try:
+   if inbox.exists(): count+=import_comps(inbox.read_text(encoding='utf-8-sig'))
+   if opts['comps_feed']:
+    headers={}; token=os.getenv('FLIPPER_FEED_TOKEN')
+    if token: headers['Authorization']='Bearer '+token
+    count+=import_comps(fetch(opts['comps_feed'],robots=False,headers=headers))
+   with LOCK:
+    STATE['comp_refresh'].update(success=now().isoformat(),state='Authorized feed checked',rows=count); save()
+  except Exception:
+   with LOCK:
+    STATE['comp_refresh'].update(state='Feed refresh failed — saved comps retained'); save()
+ finally: COMP_LOCK.release()
+
+def request_comp_refresh():
+ if COMP_LOCK.locked(): return
+ with LOCK:
+  stamp=STATE['comp_refresh'].get('attempt')
+  if stamp and (now()-dt.datetime.fromisoformat(stamp)).total_seconds()<COMP_TTL: return
+ threading.Thread(target=refresh_comps,daemon=True).start()
+
 def refresh(only_yards=None):
  global RUNNING
  if not SCAN.acquire(blocking=False): return
@@ -399,14 +435,7 @@ def refresh(only_yards=None):
    except LookupError: pass
    except Exception as e: log('Pricing refresh: '+str(e))
   else: log('Inventory monitoring disabled in settings; no website requests')
-  try:
-   inbox=DATA/'sold_comps.csv'
-   if inbox.exists(): log(f'Local comp feed: {import_comps(inbox.read_text(encoding="utf-8-sig"))} rows processed')
-   if opts['comps_feed']:
-    headers={}; token=os.getenv('FLIPPER_FEED_TOKEN')
-    if token: headers['Authorization']='Bearer '+token
-    log(f'Authorized sold feed: {import_comps(fetch(opts["comps_feed"],robots=False,headers=headers))} rows processed')
-  except Exception as e: log('Sold feed: '+str(e))
+  request_comp_refresh()
  finally: RUNNING=False; SCAN.release()
 
 def scheduler():
@@ -416,7 +445,8 @@ def scheduler():
     stamp=STATE['scan_at']; opts=STATE['settings']; hours=opts['interval_hours']; cutoff=hours*3600
     due={y for y in SUBSCRIPTIONS() if y in YARDS and (not STATE['scan_attempts'].get(y) or (now()-dt.datetime.fromisoformat(STATE['scan_attempts'][y])).total_seconds()>=cutoff)} if opts['monitor'] else set()
     feed_due=(bool(opts['comps_feed']) or (DATA/'sold_comps.csv').exists()) and (not stamp or (now()-dt.datetime.fromisoformat(stamp)).total_seconds()>=cutoff)
-   if due or feed_due: refresh(due)
+   if due: refresh(due)
+   if feed_due: request_comp_refresh()
   except Exception as e: log('Scheduler: '+str(e))
   time.sleep(20)
 
@@ -441,7 +471,7 @@ def opportunities(s, state=None):
   if days<0 or days>s['max_age']: continue
   for r in RULES:
    if not match(v,r): continue
-   comps=[c for c in state['comps'] if c['rule_id']==r['id'] and 0<=age(c['sold_date'],day)<=s['fresh_comps_days']]
+   comps=[c for c in state['comps'] if c['rule_id']==r['id'] and not (r.get('local_only')) and 0<=age(c['sold_date'],day)<=s['fresh_comps_days']]
    confirmed=[c for c in comps if c['status']=='confirmed']; displayed=[c for c in comps if c['status']=='displayed']; usable=confirmed or displayed
    if usable:
     median=statistics.median(c['price'] for c in usable); sale=round(median*(.95 if len(confirmed)>=3 else .85 if confirmed else .8),2); evidence='Confirmed' if confirmed else 'Displayed sale'; confidence=1 if len(confirmed)>=3 else .82 if confirmed else .60
@@ -450,14 +480,14 @@ def opportunities(s, state=None):
    if not s['allow_estimates'] and not usable: continue
    yo=yard_option(s,v['yard']); local=yo['prices'].get(r['pricekey']); legacy=v['yard'] in LEGACY_YARDS
    reference=memphis_price(state,v['yard'],r['id'])
-   price_known=local is not None or legacy or reference is not None
+   price_known=local is not None or reference is not None or (legacy and (not r.get('research_rule') or r['pricekey'] in state['prices']))
    cost=local if local is not None else state['prices'].get(r['pricekey'],r['cost']) if legacy else reference['base']+reference['core'] if reference is not None else r['cost']; landed=round(cost*(1+s['tax']/100),2); fee=round(sale*s['fee']/100+s['order_fee'],2); reserve=round(sale*s['return_reserve']/100,2)
    profit=round(sale-landed-r['shipping']-fee-reserve,2); roi=round(100*profit/landed,1)
-   score=round(profit/max(5,r['minutes'])*confidence*(1+max(0,7-days)*.04),3)
-   ident=v['yard']+'|'+v['vin']+'|'+r['id']; query=r['query'] if r['model']!='*' else f"{v['year']} {v.get('make','')} {v['model']} owner manual OEM"
+   score=round(profit*confidence*(1+max(0,7-days)*.015)/(1+r['minutes']/90),3)
+   ident=v['yard']+'|'+v['vin']+'|'+r['id']; query=r['query'].replace('{year}',str(v['year'])).replace('{make}',v.get('make','')).replace('{model}',v['model']) if r['model']!='*' else f"{v['year']} {v.get('make','')} {v['model']} owner manual OEM"
    picked=state['picks'].get(ident,'')
-   result.append(dict(id=ident,rule_id=r['id'],yard=v['yard'],vehicle=f"{v['year']} {v['model']}",vin=v['vin'],row=v['row'],color=v['color'],added=v['added'],age=days,part=r['part'],cost=cost,landed=round(landed,2),sale=sale,shipping=r['shipping'],fees=round(fee,2),reserve=round(reserve,2),profit=profit,roi=roi,score=score,minutes=r['minutes'],tools=r['tools'],location=r['location'],check=r['check'],evidence=evidence,comps=sorted(comps,key=lambda x:x['sold_date'],reverse=True),confirmed=len(confirmed),count=len(usable),latest=max((c['sold_date'] for c in usable),default=''),sold_url=sold_link(query),picked=picked,research_snapshot=v.get('research_snapshot',False),inventory_source=v.get('source',''),source_url=v.get('source_url',YARDS[v['yard']]['url']),catalog_price=reference if local is None else None,official_price_url=YARDS[v['yard']].get('pricing',PRICE_URL),price_source='User-entered local price' if local is not None else ('Refreshed Minnesota label' if r['pricekey'] in state['prices'] else 'Minnesota baseline / verify checkout') if legacy else (('Published catalog: '+reference['label']+' (checked '+reference['date']+'; core included, confirm fees)') if reference is not None else 'UNKNOWN local price — Minnesota fallback, research only'),price_known=price_known,eligible=price_known and not v.get('research_snapshot',False) and profit>=s['minimum_profit'] and roi>=s['minimum_roi'] and picked not in ('purchased','skip')))
- return sorted(result,key=lambda x:(x['eligible'],x['score']),reverse=True)
+   result.append(dict(id=ident,rule_id=r['id'],yard=v['yard'],vehicle=f"{v['year']} {v['model']}",vin=v['vin'],row=v['row'],color=v['color'],added=v['added'],age=days,part=r['part'],cost=cost,landed=round(landed,2),sale=sale,shipping=r['shipping'],fees=round(fee,2),reserve=round(reserve,2),profit=profit,roi=roi,score=score,minutes=r['minutes'],tools=r['tools'],location=r['location'],check=r['check'],evidence=evidence,comps=sorted(comps,key=lambda x:x['sold_date'],reverse=True),confirmed=len(confirmed),count=len(usable),latest=max((c['sold_date'] for c in usable),default=''),sold_url=sold_link(query),picked=picked,local_only=r.get('local_only',False),research_snapshot=v.get('research_snapshot',False),inventory_source=v.get('source',''),source_url=v.get('source_url',YARDS[v['yard']]['url']),catalog_price=reference if local is None else None,official_price_url=YARDS[v['yard']].get('pricing',PRICE_URL),price_source='User-entered local price' if local is not None else ('Refreshed Minnesota label' if r['pricekey'] in state['prices'] else 'Minnesota baseline / verify checkout') if legacy else (('Published catalog: '+reference['label']+' (checked '+reference['date']+'; core included, confirm fees)') if reference is not None else 'UNKNOWN local price — Minnesota fallback, research only'),price_known=price_known,eligible=price_known and not r.get('local_only') and not v.get('research_snapshot',False) and profit>=s['minimum_profit'] and roi>=s['minimum_roi'] and picked not in ('purchased','skip')))
+ return sorted(result,key=lambda x:(x['profit'],x['score']),reverse=True)
 
 def mins(x): h,m=map(int,x.split(':')); return h*60+m
 def clock(x): return f'{int(x)//60:02d}:{int(x)%60:02d}'
@@ -475,7 +505,7 @@ def plan(s,ops):
     if current>mins(yo['last_entry']) or current>=deadline: viable=False; break
     available=deadline-current; allot=available if not rest else int(available/(rest+1))
     if allot<10: viable=False; break
-    candidates=by_yard[y]; picks=[]; used=0; vins=set()
+    candidates=sorted(by_yard[y],key=lambda o:o['score'],reverse=True); picks=[]; used=0; vins=set()
     for o in candidates:
      overhead=0 if o['vin'] in vins else 5
      if o['landed']>budget+1e-6 or used+o['minutes']+overhead>allot or counts.get(o['rule_id'],0)>=s['max_per_rule']: continue
@@ -497,7 +527,7 @@ def view(state=None):
   s=region_settings(state['settings']); selected=set(s['selected_yards']); vehicles=[v for v in state['vehicles'] if v['yard'] in selected]; ops=opportunities(s,{**state,'vehicles':vehicles}); p=plan(s,ops)
   status={y:state['status'].get(y,{'state':'Awaiting first scan','count':0,'last_success':''}) for y in s['selected_yards'] if y in YARDS}
   catalog={y:{**v,'options':yard_option(s,y)} for y,v in YARDS.items() if y in selected}
-  return {'trip_cities':TRIP_CITIES,'settings':s,'vehicles':vehicles,'opportunities':ops,'plan':p,'status':status,'catalog':catalog,'local_price_catalogs':{y:{'url':MEMPHIS_CATALOGS[y]['url'],'date':state.get('memphis_price_catalogs',{}).get(y,{}).get('date',MEMPHIS_CATALOGS[y]['date']),'mapped_rules':len(MEMPHIS_CATALOGS[y]['map'])} for y in selected if y in MEMPHIS_CATALOGS},'states':STATE_NAMES,'pricekeys':sorted({r['pricekey'] for r in RULES}),'pricing_status':state['pricing_status'] if selected&set(LEGACY_YARDS) else 'Memphis: published catalog references with core included when mapped. Unmatched parts require local prices. Check official checkout fees.','log':state['log'][:30],'running':RUNNING,'last_scan':state['scan_at'],'comps':state['comps'],'rules':RULES,'ledger':state['ledger'],'today':now().date().isoformat(),'sources':{**{k:v['url'] for k,v in catalog.items()},'directory':DIRECTORY+'/locations','official_inventory':'https://upullrparts.com/inventory/' if selected&set(LEGACY_YARDS) else '', 'pricing':PRICE_URL if selected&set(LEGACY_YARDS) else ''}}
+  return {'comp_refresh':{**state.get('comp_refresh',{}),'configured':bool(STATE['settings']['comps_feed'] or (DATA/'sold_comps.csv').exists()),'running':COMP_LOCK.locked()},'trip_cities':TRIP_CITIES,'settings':s,'vehicles':vehicles,'opportunities':ops,'plan':p,'status':status,'catalog':catalog,'local_price_catalogs':{y:{'url':MEMPHIS_CATALOGS[y]['url'],'date':state.get('memphis_price_catalogs',{}).get(y,{}).get('date',MEMPHIS_CATALOGS[y]['date']),'mapped_rules':len(MEMPHIS_CATALOGS[y]['map'])} for y in selected if y in MEMPHIS_CATALOGS},'states':STATE_NAMES,'pricekeys':sorted({r['pricekey'] for r in RULES}),'pricing_status':state['pricing_status'] if selected&set(LEGACY_YARDS) else 'Memphis: published catalog references with core included when mapped. Unmatched parts require local prices. Check official checkout fees.','log':state['log'][:30],'running':RUNNING,'last_scan':state['scan_at'],'comps':state['comps'],'rules':RULES,'ledger':state['ledger'],'today':now().date().isoformat(),'sources':{**{k:v['url'] for k,v in catalog.items()},'directory':DIRECTORY+'/locations','official_inventory':'https://upullrparts.com/inventory/' if selected&set(LEGACY_YARDS) else '', 'pricing':PRICE_URL if selected&set(LEGACY_YARDS) else ''}}
 
 def validated_settings(p, current):
  with LOCK:
@@ -582,6 +612,19 @@ def seed_memphis_research():
 
 STATE['settings']=region_settings(STATE['settings'])
 seed_memphis_research()
+# Dated public sold-page observations. Displayed price, not guaranteed accepted offer.
+RESEARCH_COMPS=[
+ ('srx-hid','2026-10-27',299.99,'158180191060','Right HID OEM; displayed sold price, offer possible.'),
+ ('q50-adaptive-led','2026-11-08',299.95,'278445606578','Left adaptive LED OEM; displayed sold price, exclude shipping.'),
+ ('q50-tail','2026-09-14',65.00,'158157388563','Outer right OEM; displayed sold price.'),
+ ('gm-z71-cluster','2026-09-11',99.95,'287136514149','Z71 carbon cluster, 214153 miles; displayed sold price.'),
+ ('lex-gs-nav','2026-09-02',449.00,'234536384888','Complete 2007 navigation/radio/climate assembly; historical observation outside default 90-day window.')
+]
+known={(c['rule_id'],c.get('url','').split('?')[0].rstrip('/')) for c in STATE['comps']}
+for rid,date,price,item,notes in RESEARCH_COMPS:
+ url='https://www.ebay.com/itm/'+item
+ if (rid,url) not in known and rid in {r['id'] for r in RULES}:
+  STATE['comps'].append(dict(rule_id=rid,sold_date=date,price=price,url=url,status='displayed',notes=notes))
 
 if __name__=='__main__':
  raise SystemExit('Use python hosted.py for authenticated web service.')
