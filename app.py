@@ -39,9 +39,12 @@ STATE['settings']={**DEFAULTS,**STATE.get('settings',{})}
 STATE.setdefault('ledger',[])
 STATE.setdefault('catalog',{})
 YARDS.update(STATE['catalog'])
+MEMPHIS_REFERENCE_PRICES={
+ 'Pull-A-Part Memphis':{'AMPLIFIER/EQUALIZER':28.95,'CARGO COVER':16.95,'CLOCK':6.50,'CONSOLE LID':8.75,'HEADLAMP HID':87.95,'TAILLIGHT':27.95},
+ 'Pick Your Part Memphis':{'AMPLIFIER/EQUALIZER':26.50,'CARGO COVER':8.00,'CONSOLE (ANY)':19.50}}
 MEMPHIS_YARDS={
  'Pull-A-Part Memphis':{'name':'Pull-A-Part Memphis','address':'2955 Farrisview Blvd, Memphis, TN 38118, USA','phone':'901-543-5400','state':'TN','url':DIRECTORY+'/pull-a-part/pull-a-part-memphis','slug':'pull-a-part-memphis','official':'https://www.pullapart.com/locations/tennessee/memphis/','pricing':'https://www.pullapart.com/parts/parts-pricing/'},
- 'Pick Your Part Memphis':{'name':'Pick Your Part Memphis','address':'966 W Mitchell Rd, Memphis, TN 38109, USA','phone':'901-785-9285','state':'TN','url':DIRECTORY+'/lkq-pick-your-part/pick-your-part-memphis','slug':'pick-your-part-memphis','official':'https://www.pyp.com/inventory/memphis-1215','pricing':'https://www.pyp.com/inventory/memphis-1215'}}
+ 'Pick Your Part Memphis':{'name':'Pick Your Part Memphis','address':'966 W Mitchell Rd, Memphis, TN 38109, USA','phone':'901-785-9285','state':'TN','url':DIRECTORY+'/lkq-pick-your-part/pick-your-part-memphis','slug':'pick-your-part-memphis','official':'https://www.pyp.com/inventory/memphis-1215','pricing':'https://www.pyp.com/prices/memphis-1215/'}}
 YARDS.update(MEMPHIS_YARDS)
 TRIP_CITIES={'twin_cities':{'label':'A day in the Twin Cities','state':'MN','yards':list(LEGACY_YARDS)},'memphis':{'label':'A day in Memphis','state':'TN','yards':list(MEMPHIS_YARDS)}}
 TRIP_KEYS=('origin','home_zip','home_state','radius','selected_yards','yard_options','tax','out_east','out_rose','back_east','back_rose','between','fuel','admission','open','close','last_entry','start','end','lunch')
@@ -384,12 +387,12 @@ def opportunities(s, state=None):
    if not s['allow_estimates'] and not usable: continue
    yo=yard_option(s,v['yard']); local=yo['prices'].get(r['pricekey']); legacy=v['yard'] in LEGACY_YARDS
    price_known=local is not None or legacy
-   cost=local if local is not None else state['prices'].get(r['pricekey'],r['cost']) if legacy else r['cost']; landed=round(cost*(1+s['tax']/100),2); fee=round(sale*s['fee']/100+s['order_fee'],2); reserve=round(sale*s['return_reserve']/100,2)
+   reference=MEMPHIS_REFERENCE_PRICES.get(v['yard'],{}).get(r['pricekey']); cost=local if local is not None else state['prices'].get(r['pricekey'],r['cost']) if legacy else reference if reference is not None else r['cost']; landed=round(cost*(1+s['tax']/100),2); fee=round(sale*s['fee']/100+s['order_fee'],2); reserve=round(sale*s['return_reserve']/100,2)
    profit=round(sale-landed-r['shipping']-fee-reserve,2); roi=round(100*profit/landed,1)
    score=round(profit/max(5,r['minutes'])*confidence*(1+max(0,7-days)*.04),3)
    ident=v['yard']+'|'+v['vin']+'|'+r['id']; query=r['query'] if r['model']!='*' else f"{v['year']} {v.get('make','')} {v['model']} owner manual OEM"
    picked=state['picks'].get(ident,'')
-   result.append(dict(id=ident,rule_id=r['id'],yard=v['yard'],vehicle=f"{v['year']} {v['model']}",vin=v['vin'],row=v['row'],color=v['color'],added=v['added'],age=days,part=r['part'],cost=cost,landed=round(landed,2),sale=sale,shipping=r['shipping'],fees=round(fee,2),reserve=round(reserve,2),profit=profit,roi=roi,score=score,minutes=r['minutes'],tools=r['tools'],location=r['location'],check=r['check'],evidence=evidence,comps=sorted(comps,key=lambda x:x['sold_date'],reverse=True),confirmed=len(confirmed),count=len(usable),latest=max((c['sold_date'] for c in usable),default=''),sold_url=sold_link(query),picked=picked,price_source='User-entered local price' if local is not None else ('Refreshed Minnesota label' if r['pricekey'] in state['prices'] else 'Minnesota baseline / verify checkout') if legacy else 'UNKNOWN local price — reference only; excluded from plan',price_known=price_known,eligible=price_known and profit>=s['minimum_profit'] and roi>=s['minimum_roi'] and picked not in ('purchased','skip')))
+   result.append(dict(id=ident,rule_id=r['id'],yard=v['yard'],vehicle=f"{v['year']} {v['model']}",vin=v['vin'],row=v['row'],color=v['color'],added=v['added'],age=days,part=r['part'],cost=cost,landed=round(landed,2),sale=sale,shipping=r['shipping'],fees=round(fee,2),reserve=round(reserve,2),profit=profit,roi=roi,score=score,minutes=r['minutes'],tools=r['tools'],location=r['location'],check=r['check'],evidence=evidence,comps=sorted(comps,key=lambda x:x['sold_date'],reverse=True),confirmed=len(confirmed),count=len(usable),latest=max((c['sold_date'] for c in usable),default=''),sold_url=sold_link(query),picked=picked,research_snapshot=v.get('research_snapshot',False),inventory_source=v.get('source',''),source_url=v.get('source_url',YARDS[v['yard']]['url']),price_source='User-entered local price' if local is not None else ('Refreshed Minnesota label' if r['pricekey'] in state['prices'] else 'Minnesota baseline / verify checkout') if legacy else ('Published local price reference (verify fees and category)' if reference is not None else 'UNKNOWN local price — Minnesota fallback, research only'),price_known=price_known,eligible=price_known and not v.get('research_snapshot',False) and profit>=s['minimum_profit'] and roi>=s['minimum_roi'] and picked not in ('purchased','skip')))
  return sorted(result,key=lambda x:(x['eligible'],x['score']),reverse=True)
 
 def mins(x): h,m=map(int,x.split(':')); return h*60+m
@@ -499,7 +502,22 @@ class Handler(BaseHTTPRequestHandler):
    self.send({'ok':True})
   except Exception as e: self.send({'error':str(e)},code=400)
 
+def seed_memphis_research():
+ # Do not overwrite a complete snapshot or resurrect removed VINs after a successful scan.
+ rows=load(ROOT/'memphis_research.json')
+ for yard in MEMPHIS_YARDS:
+  status=STATE['status'].get(yard,{})
+  if status.get('last_success'): continue
+  existing={(v['yard'],v['vin']) for v in STATE['vehicles']}
+  for v in rows:
+   if v['yard']==yard and (yard,v['vin']) not in existing:
+    STATE['vehicles'].append(v)
+  count=sum(v['yard']==yard for v in STATE['vehicles'])
+  if count:
+   STATE['status'][yard]={**status,'state':'Dated research snapshot (partial; verify availability)','count':count,'last_success':''}
+
 STATE['settings']=region_settings(STATE['settings'])
+seed_memphis_research()
 
 if __name__=='__main__':
  raise SystemExit('Use python hosted.py for authenticated web service.')
