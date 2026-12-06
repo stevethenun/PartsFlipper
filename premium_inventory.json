@@ -1,0 +1,8 @@
+{
+  "checked_at": "2026-12-06T09:27:00-06:00",
+  "vehicles": [
+    {"yard":"East Bethel","make":"Lexus","year":2008,"model":"RX 400h","color":"Gray","row":"206","vin":"JTJHW31U382044432","added":"2026-11-30","source":"Listed Dec 6; VIN verified via NHTSA vPIC","source_url":"https://junkyardinventory.com/u-pull-r-parts/u-pull-r-parts-east-bethel?page=2"},
+    {"yard":"East Bethel","make":"Toyota","year":2006,"model":"Highlander Hybrid","color":"Blue","row":"206","vin":"JTEEW21A560032227","added":"2026-11-30","source":"Listed Dec 6; hybrid verified via NHTSA vPIC","source_url":"https://junkyardinventory.com/u-pull-r-parts/u-pull-r-parts-east-bethel?page=2"},
+    {"yard":"Rosemount","make":"Toyota","year":2006,"model":"Highlander Hybrid","color":"Blue","row":"312","vin":"JTEDW21A960015846","added":"2026-11-25","source":"Listed Dec 6; hybrid verified via NHTSA vPIC","source_url":"https://junkyardinventory.com/u-pull-r-parts/u-pull-r-parts-rosemount?page=2"}
+  ]
+}

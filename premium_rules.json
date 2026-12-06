@@ -1,0 +1,475 @@
+[
+  {
+    "id": "rx400h-abs-48060",
+    "model": "RX400H|HIGHLANDER",
+    "years": [
+      2006,
+      2008
+    ],
+    "donors": [
+      {
+        "model": "RX400H",
+        "start": 2006,
+        "end": 2008
+      },
+      {
+        "model": "HIGHLANDER",
+        "start": 2006,
+        "end": 2007,
+        "must": "HYBRID",
+        "reject": "GAS|NON HYBRID|NONHYBRID",
+        "vin_prefixes": [
+          "JTEGW2",
+          "JTEDW2",
+          "JTEHW2",
+          "JTEEW2"
+        ],
+        "vin_prefix_year": 2006,
+        "vin_source": "https://techinfo.toyota.com/techInfoPortal/staticcontent/en/techinfo/html/prelogin/docs/hlanderhv.pdf#page=5"
+      }
+    ],
+    "part": "ABS actuator \u00b7 RX 400h / Highlander Hybrid",
+    "part_numbers": [
+      "44510-48060"
+    ],
+    "pricekey": "ABS PUMP",
+    "cost": 38.46,
+    "core": 3,
+    "estimate": 0,
+    "shipping": 32,
+    "minutes": 50,
+    "return_floor": 15,
+    "quote": false,
+    "tools": [
+      "Flashlight",
+      "Phone camera",
+      "Vinyl caps for removed unit",
+      "Gloves and eye protection"
+    ],
+    "location": "Engine bay. Match the label on the complete hydraulic actuator, not a relay, reservoir, pigtail or bare motor.",
+    "check": "Hybrid only. Safety-critical part: do not pull from a vehicle with flood/fire damage, braking faults or front impact affecting the assembly. Confirm donor VIN and exact label; do not represent an untested unit as tested. Check applicable recalls and yard removal rules. Do not touch orange high-voltage wiring. Brake systems can retain pressure. Follow the yard\u2019s rules and manufacturer service guidance; skip if the yard cannot confirm safe removal. Do not sell a recalled or suspect unit.",
+    "query": "Lexus Toyota 44510-48060 ABS actuator OEM used -pigtail -connector -repair",
+    "technical_source": "https://static.nhtsa.gov/odi/tsbs/2016/MC-10134412-9999.pdf",
+    "research_rule": true,
+    "premium": true
+  },
+  {
+    "id": "gx470-abs-60110",
+    "model": "GX470|4RUNNER",
+    "years": [
+      2003,
+      2004
+    ],
+    "donors": [
+      {
+        "model": "GX470",
+        "start": 2003,
+        "end": 2004
+      },
+      {
+        "model": "4RUNNER",
+        "start": 2003,
+        "end": 2004
+      }
+    ],
+    "part": "Brake booster / ABS assembly \u00b7 early GX 470 / 4Runner",
+    "part_numbers": [
+      "47210-60110"
+    ],
+    "pricekey": "ABS PUMP + MASTER/BOOSTER",
+    "cost": 75,
+    "core": 0,
+    "estimate": 0,
+    "shipping": 50,
+    "minutes": 70,
+    "return_floor": 15,
+    "quote": true,
+    "tools": [
+      "Flashlight",
+      "Phone camera",
+      "Vinyl caps for removed unit",
+      "Gloves and eye protection"
+    ],
+    "location": "Firewall area. Compare the complete pump, accumulator and master cylinder with the comps.",
+    "check": "Early years only; production date, trim and assembly number matter. A bare pump or a different year/suffix is not equivalent. Safety-critical part: do not pull from a vehicle with flood/fire damage, braking faults or front impact affecting the assembly. Confirm donor VIN and exact label; do not represent an untested unit as tested. Check applicable recalls and yard removal rules. Do not touch orange high-voltage wiring. Brake systems can retain pressure. Follow the yard\u2019s rules and manufacturer service guidance; skip if the yard cannot confirm safe removal. Do not sell a recalled or suspect unit.",
+    "query": "Lexus Toyota 47210-60110 Brake booster / ABS assembly OEM used -rebuilt -remanufactured -repair",
+    "technical_source": "https://www.lexuspartsnow.com/parts-list/2004-lexus-gx470/power_train_chassis/brake_master_cylinder.html",
+    "research_rule": true,
+    "premium": true
+  },
+  {
+    "id": "prius-abs-47050",
+    "model": "PRIUS",
+    "years": [
+      2004,
+      2009
+    ],
+    "donors": [
+      {
+        "model": "PRIUS",
+        "start": 2004,
+        "end": 2009
+      }
+    ],
+    "part": "ABS actuator \u00b7 second-gen Prius",
+    "part_numbers": [
+      "44510-47050"
+    ],
+    "pricekey": "ABS PUMP",
+    "cost": 38.46,
+    "core": 3,
+    "estimate": 0,
+    "shipping": 32,
+    "minutes": 65,
+    "return_floor": 15,
+    "quote": false,
+    "tools": [
+      "Flashlight",
+      "Phone camera",
+      "Vinyl caps for removed unit",
+      "Gloves and eye protection"
+    ],
+    "location": "Engine bay. Complete actuator, exactly as pictured in matching sold listings.",
+    "check": "Do not pool other suffixes, repair services or remanufactured units. Safety-critical part: do not pull from a vehicle with flood/fire damage, braking faults or front impact affecting the assembly. Confirm donor VIN and exact label; do not represent an untested unit as tested. Check applicable recalls and yard removal rules. Do not touch orange high-voltage wiring. Brake systems can retain pressure. Follow the yard\u2019s rules and manufacturer service guidance; skip if the yard cannot confirm safe removal. Do not sell a recalled or suspect unit.",
+    "query": "Toyota 44510-47050 ABS actuator OEM used -rebuilt -remanufactured -repair -pigtail",
+    "technical_source": "",
+    "research_rule": true,
+    "premium": true
+  },
+  {
+    "id": "ls460-abs-50070",
+    "model": "LS460|LS460L",
+    "years": [
+      2007,
+      2012
+    ],
+    "donors": [
+      {
+        "model": "LS460",
+        "start": 2007,
+        "end": 2012
+      },
+      {
+        "model": "LS460L",
+        "start": 2007,
+        "end": 2012
+      }
+    ],
+    "part": "ABS actuator \u00b7 LS 460",
+    "part_numbers": [
+      "44510-50070"
+    ],
+    "pricekey": "ABS PUMP",
+    "cost": 38.46,
+    "core": 3,
+    "estimate": 0,
+    "shipping": 34,
+    "minutes": 65,
+    "return_floor": 15,
+    "quote": false,
+    "tools": [
+      "Flashlight",
+      "Phone camera",
+      "Vinyl caps for removed unit",
+      "Gloves and eye protection"
+    ],
+    "location": "Engine bay hydraulic actuator; separate from the booster pump.",
+    "check": "Match exact label, build date and drivetrain before pulling. Do not pool 50140 or separate booster motors. Safety-critical part: do not pull from a vehicle with flood/fire damage, braking faults or front impact affecting the assembly. Confirm donor VIN and exact label; do not represent an untested unit as tested. Check applicable recalls and yard removal rules. Do not touch orange high-voltage wiring. Brake systems can retain pressure. Follow the yard\u2019s rules and manufacturer service guidance; skip if the yard cannot confirm safe removal. Do not sell a recalled or suspect unit.",
+    "query": "Lexus 44510-50070 ABS actuator OEM used -rebuilt -remanufactured -repair",
+    "technical_source": "https://static.nhtsa.gov/odi/tsbs/2016/MC-10134412-9999.pdf",
+    "research_rule": true,
+    "premium": true
+  },
+  {
+    "id": "ford-60-ficm-12b599",
+    "model": "F250|F350",
+    "years": [
+      2003,
+      2007
+    ],
+    "donors": [
+      {
+        "model": "F250",
+        "start": 2003,
+        "end": 2007,
+        "must": "6.0|6 0"
+      },
+      {
+        "model": "F350",
+        "start": 2003,
+        "end": 2007,
+        "must": "6.0|6 0"
+      }
+    ],
+    "part": "Fuel injection module \u00b7 6.0L Power Stroke",
+    "part_numbers": [
+      "4C3Z-12B599-CRM"
+    ],
+    "pricekey": "ELECT MODULE OTHER THAN ECM",
+    "cost": 20,
+    "core": 0,
+    "estimate": 0,
+    "shipping": 15,
+    "minutes": 25,
+    "return_floor": 8,
+    "quote": false,
+    "tools": [
+      "Flashlight",
+      "Phone camera",
+      "Trim tools",
+      "Small metric socket set"
+    ],
+    "location": "Under hood; find the complete FICM, not a power-board repair kit.",
+    "check": "Verify 6.0L by VIN; many listings just say Super Duty. Match the EXACT hardware number, connector and stock voltage. Do not pool 58V tunes, repair services or card-only units.",
+    "query": "Ford 4C3Z-12B599-CRM Fuel injection module OEM used -repair -58v -board",
+    "technical_source": "",
+    "research_rule": true,
+    "premium": true
+  },
+  {
+    "id": "rsxs-ecu-prba08",
+    "model": "RSX",
+    "years": [
+      2002,
+      2004
+    ],
+    "donors": [
+      {
+        "model": "RSX",
+        "start": 2002,
+        "end": 2004,
+        "must": "TYPE S|TYPE-S|K20A2"
+      }
+    ],
+    "part": "Engine ECU \u00b7 RSX Type-S",
+    "part_numbers": [
+      "37820-PRB-A08"
+    ],
+    "pricekey": "ECM",
+    "cost": 38,
+    "core": 0,
+    "estimate": 0,
+    "shipping": 14,
+    "minutes": 25,
+    "return_floor": 8,
+    "quote": false,
+    "tools": [
+      "Flashlight",
+      "Phone camera",
+      "Trim tools",
+      "Small metric socket set"
+    ],
+    "location": "Cabin ECU; confirm the module label and mounts in service information.",
+    "check": "Type-S 6-speed K20A2 only. Stock ECU only: K-Pro or hacked boards are different comps. Replacement may require immobilizer pairing and programming.",
+    "query": "Acura 37820-PRB-A08 Engine ECU OEM used -kpro -harness -immobilizer",
+    "technical_source": "",
+    "research_rule": true,
+    "premium": true
+  },
+  {
+    "id": "s2000-ecu-pcxa01",
+    "model": "S2000",
+    "years": [
+      2000,
+      2003
+    ],
+    "donors": [
+      {
+        "model": "S2000",
+        "start": 2000,
+        "end": 2003
+      }
+    ],
+    "part": "Engine ECU \u00b7 S2000 AP1",
+    "part_numbers": [
+      "37820-PCX-A01"
+    ],
+    "pricekey": "ECM",
+    "cost": 38,
+    "core": 0,
+    "estimate": 0,
+    "shipping": 14,
+    "minutes": 25,
+    "return_floor": 8,
+    "quote": false,
+    "tools": [
+      "Flashlight",
+      "Phone camera",
+      "Trim tools",
+      "Small metric socket set"
+    ],
+    "location": "Cabin ECU; verify exact mounting position for model year.",
+    "check": "Match exact revision. Exclude AP2, tuned ECUs, ECU/key bundles and immobilizer sets. Check water damage; buyer may need programming.",
+    "query": "Honda 37820-PCX-A01 Engine ECU OEM used -key -harness -kpro",
+    "technical_source": "",
+    "research_rule": true,
+    "premium": true
+  },
+  {
+    "id": "mdx-led-r-a51",
+    "model": "MDX",
+    "years": [
+      2017,
+      2020
+    ],
+    "donors": [
+      {
+        "model": "MDX",
+        "start": 2017,
+        "end": 2020
+      }
+    ],
+    "part": "Right LED headlight \u00b7 MDX non-leveling",
+    "part_numbers": [
+      "33100-TZ5-A51"
+    ],
+    "pricekey": "HEADLIGHT ASSEMBLY",
+    "cost": 70,
+    "core": 0,
+    "estimate": 0,
+    "shipping": 44,
+    "minutes": 40,
+    "return_floor": 8,
+    "quote": false,
+    "tools": [
+      "Flashlight",
+      "Phone camera",
+      "Trim tools",
+      "Small metric socket set"
+    ],
+    "location": "Passenger-side headlamp assembly; check all tabs, lens, seals and included modules.",
+    "check": "Match exact right-side label and non-auto-leveling option. Aftermarket, parts-only, missing modules, left side and repaired tabs are not equivalent.",
+    "query": "Acura 33100-TZ5-A51 Right LED headlight OEM used -repair -aftermarket -parts-only",
+    "technical_source": "",
+    "research_rule": true,
+    "premium": true
+  },
+  {
+    "id": "g37-hid-r-1nm1d",
+    "model": "G37|G25",
+    "years": [
+      2010,
+      2013
+    ],
+    "donors": [
+      {
+        "model": "G37",
+        "start": 2010,
+        "end": 2013
+      },
+      {
+        "model": "G25",
+        "start": 2011,
+        "end": 2012
+      }
+    ],
+    "part": "Right HID headlight \u00b7 G37/G25 sedan",
+    "part_numbers": [
+      "26010-1NM1D"
+    ],
+    "pricekey": "HEADLIGHT ASSEMBLY",
+    "cost": 70,
+    "core": 0,
+    "estimate": 0,
+    "shipping": 43,
+    "minutes": 40,
+    "return_floor": 8,
+    "quote": false,
+    "tools": [
+      "Flashlight",
+      "Phone camera",
+      "Trim tools",
+      "Small metric socket set"
+    ],
+    "location": "Passenger-side headlamp assembly.",
+    "check": "Verify sedan, option and right side. Match exact number, dry ballast and unbroken tabs. Do not mix coupe/IPL or aftermarket with these comps.",
+    "query": "Infiniti 26010-1NM1D Right HID headlight OEM used -repair -aftermarket",
+    "technical_source": "",
+    "research_rule": true,
+    "premium": true
+  },
+  {
+    "id": "miata-iac-b61p",
+    "model": "MIATA|MX5",
+    "years": [
+      1990,
+      1993
+    ],
+    "donors": [
+      {
+        "model": "MIATA",
+        "start": 1990,
+        "end": 1993
+      },
+      {
+        "model": "MX5",
+        "start": 1990,
+        "end": 1993
+      }
+    ],
+    "part": "Idle air control valve \u00b7 early 1.6 Miata",
+    "part_numbers": [
+      "B61P-20-660"
+    ],
+    "pricekey": "ELECT MODULE OTHER THAN ECM",
+    "cost": 20,
+    "core": 0,
+    "estimate": 0,
+    "shipping": 10,
+    "minutes": 30,
+    "return_floor": 8,
+    "quote": false,
+    "tools": [
+      "Flashlight",
+      "Phone camera",
+      "Trim tools",
+      "Small metric socket set"
+    ],
+    "location": "Intake/throttle-body area; confirm the complete valve and connector.",
+    "check": "Match the 1.6L and exact number; listings for rebuilt valves or full throttle body assemblies are not OEM used valve-only comps.",
+    "query": "Mazda B61P-20-660 Idle air control valve OEM used -remanufactured -rebuild -throttle-body",
+    "technical_source": "",
+    "research_rule": true,
+    "premium": true
+  },
+  {
+    "id": "cobra-m112",
+    "model": "MUSTANG",
+    "years": [
+      2003,
+      2004
+    ],
+    "donors": [
+      {
+        "model": "MUSTANG",
+        "start": 2003,
+        "end": 2004,
+        "must": "SVT|COBRA"
+      }
+    ],
+    "part": "Eaton M112 supercharger \u00b7 Mustang Cobra",
+    "part_numbers": [
+      "M112"
+    ],
+    "pricekey": "SUPERCHARGER",
+    "cost": 125,
+    "core": 0,
+    "estimate": 0,
+    "shipping": 85,
+    "minutes": 105,
+    "return_floor": 8,
+    "quote": true,
+    "tools": [
+      "Flashlight",
+      "Phone camera",
+      "Trim tools",
+      "Small metric socket set"
+    ],
+    "location": "Top of engine. Verify completeness, pulley condition, shaft play and rotors; heavy and labor intensive.",
+    "check": "Factory supercharged 2003\u201304 SVT Cobra only. Check VIN and actual engine. Stock blower alone is not an intercooler/swap kit or a ported blower. Verify checkout price; this is not a blind trip target.",
+    "query": "Ford M112 Eaton M112 supercharger OEM used -swap -kit -ported",
+    "technical_source": "",
+    "research_rule": true,
+    "premium": true
+  }
+]

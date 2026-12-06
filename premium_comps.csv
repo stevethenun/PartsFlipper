@@ -1,0 +1,8 @@
+rule_id,sold_date,price,status,url,notes
+rx400h-abs-48060,2026-09-16,524.99,displayed,https://www.ebay.com/itm/287370561137,"44510-48060 OEM used complete actuator. Public sold page displayed price; actual settlement not independently verified."
+rx400h-abs-48060,2026-09-21,399.92,displayed,https://www.ebay.com/itm/188957519075,"44510-48060 OEM complete from 2008 RX400h; seller describes unit as tested. Public sold price, shipping separate."
+rx400h-abs-48060,2026-09-23,375.00,displayed,https://www.ebay.com/itm/318850622861,"44510-48060 OEM used complete actuator; public page shows sold and displayed price, not independent confirmation of amount paid."
+rx400h-abs-48060,2026-09-23,375.00,offer_unknown,https://www.ebay.com/itm/318850566467,"44510-48060 OEM used assembly. Best Offer accepted; actual price unknown, excluded from model."
+rx400h-abs-48060,2026-09-30,499.00,displayed,https://www.ebay.com/itm/377518654060,"44510-48060 OEM used complete assembly. Public sold page price; shipping excluded."
+prius-abs-47050,2026-09-23,419.00,displayed,https://www.ebay.com/itm/136502058524,"44510-47050 used complete assembly; seller states it may not have been tested. One sold observation is not price support."
+s2000-ecu-pcxa01,2026-07-14,279.99,displayed,https://www.ebay.com/itm/178247320165,"37820-PCX-A01 used OEM AP1 F20C ECU; older observation outside the default pricing window."
