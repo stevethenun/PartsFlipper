@@ -369,6 +369,7 @@ def refresh_memphis_prices(yard):
 # A separate, throttled sold-feed refresh never blocks dashboard loading.
 COMP_LOCK=threading.Lock()
 COMP_TTL=600
+DAILY_COMP_FEED='https://raw.githubusercontent.com/stevethenun/PartsFlipper/sold-data/daily_sold_comps.csv'
 STATE.setdefault('comp_refresh',{'attempt':'','success':'','state':'Not checked','rows':0})
 def refresh_comps():
  if not COMP_LOCK.acquire(blocking=False): return
@@ -377,22 +378,24 @@ def refresh_comps():
    status=STATE['comp_refresh']; opts=STATE['settings'].copy()
    if status.get('attempt') and (now()-dt.datetime.fromisoformat(status['attempt'])).total_seconds()<COMP_TTL: return
    inbox=DATA/'sold_comps.csv'
-   configured=bool(opts['comps_feed'] or inbox.exists())
-   status.update(attempt=now().isoformat(),state='Checking authorized sources' if configured else 'No live sold feed configured')
+   configured=bool(DAILY_COMP_FEED or opts['comps_feed'] or inbox.exists())
+   status.update(attempt=now().isoformat(),state='Checking daily GitHub comps file' if configured else 'No sold feed configured')
    save()
   if not configured: return
   count=0
   try:
+   if DAILY_COMP_FEED:
+    count+=import_comps(fetch(DAILY_COMP_FEED,robots=False))
    if inbox.exists(): count+=import_comps(inbox.read_text(encoding='utf-8-sig'))
    if opts['comps_feed']:
     headers={}; token=os.getenv('FLIPPER_FEED_TOKEN')
     if token: headers['Authorization']='Bearer '+token
     count+=import_comps(fetch(opts['comps_feed'],robots=False,headers=headers))
    with LOCK:
-    STATE['comp_refresh'].update(success=now().isoformat(),state='Authorized feed checked',rows=count); save()
+    STATE['comp_refresh'].update(success=now().isoformat(),state='Daily comps file checked',rows=count); save()
   except Exception:
    with LOCK:
-    STATE['comp_refresh'].update(state='Feed refresh failed — saved comps retained'); save()
+    STATE['comp_refresh'].update(state='Comps file/feed refresh failed — saved comps retained'); save()
  finally: COMP_LOCK.release()
 
 def request_comp_refresh():
@@ -527,7 +530,7 @@ def view(state=None):
   s=region_settings(state['settings']); selected=set(s['selected_yards']); vehicles=[v for v in state['vehicles'] if v['yard'] in selected]; ops=opportunities(s,{**state,'vehicles':vehicles}); p=plan(s,ops)
   status={y:state['status'].get(y,{'state':'Awaiting first scan','count':0,'last_success':''}) for y in s['selected_yards'] if y in YARDS}
   catalog={y:{**v,'options':yard_option(s,y)} for y,v in YARDS.items() if y in selected}
-  return {'comp_refresh':{**state.get('comp_refresh',{}),'configured':bool(STATE['settings']['comps_feed'] or (DATA/'sold_comps.csv').exists()),'running':COMP_LOCK.locked()},'trip_cities':TRIP_CITIES,'settings':s,'vehicles':vehicles,'opportunities':ops,'plan':p,'status':status,'catalog':catalog,'local_price_catalogs':{y:{'url':MEMPHIS_CATALOGS[y]['url'],'date':state.get('memphis_price_catalogs',{}).get(y,{}).get('date',MEMPHIS_CATALOGS[y]['date']),'mapped_rules':len(MEMPHIS_CATALOGS[y]['map'])} for y in selected if y in MEMPHIS_CATALOGS},'states':STATE_NAMES,'pricekeys':sorted({r['pricekey'] for r in RULES}),'pricing_status':state['pricing_status'] if selected&set(LEGACY_YARDS) else 'Memphis: published catalog references with core included when mapped. Unmatched parts require local prices. Check official checkout fees.','log':state['log'][:30],'running':RUNNING,'last_scan':state['scan_at'],'comps':state['comps'],'rules':RULES,'ledger':state['ledger'],'today':now().date().isoformat(),'sources':{**{k:v['url'] for k,v in catalog.items()},'directory':DIRECTORY+'/locations','official_inventory':'https://upullrparts.com/inventory/' if selected&set(LEGACY_YARDS) else '', 'pricing':PRICE_URL if selected&set(LEGACY_YARDS) else ''}}
+  return {'comp_refresh':{**state.get('comp_refresh',{}),'configured':bool(DAILY_COMP_FEED or STATE['settings']['comps_feed'] or (DATA/'sold_comps.csv').exists()),'running':COMP_LOCK.locked()},'trip_cities':TRIP_CITIES,'settings':s,'vehicles':vehicles,'opportunities':ops,'plan':p,'status':status,'catalog':catalog,'local_price_catalogs':{y:{'url':MEMPHIS_CATALOGS[y]['url'],'date':state.get('memphis_price_catalogs',{}).get(y,{}).get('date',MEMPHIS_CATALOGS[y]['date']),'mapped_rules':len(MEMPHIS_CATALOGS[y]['map'])} for y in selected if y in MEMPHIS_CATALOGS},'states':STATE_NAMES,'pricekeys':sorted({r['pricekey'] for r in RULES}),'pricing_status':state['pricing_status'] if selected&set(LEGACY_YARDS) else 'Memphis: published catalog references with core included when mapped. Unmatched parts require local prices. Check official checkout fees.','log':state['log'][:30],'running':RUNNING,'last_scan':state['scan_at'],'comps':state['comps'],'rules':RULES,'ledger':state['ledger'],'today':now().date().isoformat(),'sources':{**{k:v['url'] for k,v in catalog.items()},'directory':DIRECTORY+'/locations','official_inventory':'https://upullrparts.com/inventory/' if selected&set(LEGACY_YARDS) else '', 'pricing':PRICE_URL if selected&set(LEGACY_YARDS) else ''}}
 
 def validated_settings(p, current):
  with LOCK:
