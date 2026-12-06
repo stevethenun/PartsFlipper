@@ -39,11 +39,43 @@ STATE['settings']={**DEFAULTS,**STATE.get('settings',{})}
 STATE.setdefault('ledger',[])
 STATE.setdefault('catalog',{})
 YARDS.update(STATE['catalog'])
-MEMPHIS_REFERENCE_PRICES={
- 'Pull-A-Part Memphis':{'AMPLIFIER/EQUALIZER':28.95,'CARGO COVER':16.95,'CLOCK':6.50,'CONSOLE LID':8.75,'HEADLAMP HID':87.95,'TAILLIGHT':27.95},
- 'Pick Your Part Memphis':{'AMPLIFIER/EQUALIZER':26.50,'CARGO COVER':8.00,'CONSOLE (ANY)':19.50}}
+# Published catalog references, read 2026-12-05; base price and refundable core.
+# Rule-level mapping avoids using a window switch price for an unrelated switch.
+MEMPHIS_CATALOGS={
+ 'Pull-A-Part Memphis':{
+  'url':'https://yardscout.io/prices/pull-a-part','date':'2026-12-05',
+  'rows':{'AMPLIFIER':[28.95,0],'CARGO COVER, SHADE TYPE':[16.95,0],
+   'CLOCK OR SMALL GAUGES (EACH)':[6.50,0],'CONSOLE (OVER 16in LENGTH)':[26.25,0],
+   'CONSOLE LID':[8.75,0],'HEADLIGHT LED OR HID LAMP ASSEMBLY W/BALLAST':[87.95,0],
+   'TAILLIGHT ASSEMBLY - SINGLE SIDE':[27.95,0],'SWITCH, MISC.':[9.95,0],
+   'SWITCH, POWER WINDOW (MULTIPLE) ONLY':[11.75,0]},
+  'map':{'gm-bose':'AMPLIFIER','lex-audio':'AMPLIFIER','bmw-audio':'AMPLIFIER','volvo-audio':'AMPLIFIER',
+   'sub-cover':'CARGO COVER, SHADE TYPE','honda-cover':'CARGO COVER, SHADE TYPE',
+   'sub-clock':'CLOCK OR SMALL GAUGES (EACH)','exc-console':'CONSOLE (OVER 16in LENGTH)',
+   'fox-lid':'CONSOLE LID','srx-hid':'HEADLIGHT LED OR HID LAMP ASSEMBLY W/BALLAST',
+   'saab-tail':'TAILLIGHT ASSEMBLY - SINGLE SIDE','f150-pedal':'SWITCH, MISC.',
+   'gm-switch':'SWITCH, POWER WINDOW (MULTIPLE) ONLY'}},
+ 'Pick Your Part Memphis':{
+  'url':'https://yardscout.io/prices/pick-your-part/pick-your-part-memphis','date':'2026-12-05',
+  'rows':{'AMPLIFIER':[26.50,0],'CARGO COVER':[8.00,0],'CENTER CONSOLE':[19.50,0],
+   'DOOR ELECTRICAL SWITCH (MULTI)':[23.50,0]},
+  'map':{'gm-bose':'AMPLIFIER','lex-audio':'AMPLIFIER','bmw-audio':'AMPLIFIER','volvo-audio':'AMPLIFIER',
+   'sub-cover':'CARGO COVER','honda-cover':'CARGO COVER','exc-console':'CENTER CONSOLE',
+   'gm-switch':'DOOR ELECTRICAL SWITCH (MULTI)'}}}
+STATE.setdefault('memphis_price_catalogs',{})
+def memphis_price(state,yard,rule_id):
+ spec=MEMPHIS_CATALOGS.get(yard)
+ if not spec: return None
+ name=spec['map'].get(rule_id)
+ if not name: return None
+ # Never silently apply generic headlights, tail lamps or modules to a more specific part.
+ stored=state.get('memphis_price_catalogs',{}).get(yard,{})
+ rows=stored.get('rows',spec['rows'])
+ value=rows.get(name)
+ if not value: return None
+ return {'label':name,'base':value[0],'core':value[1],'date':stored.get('date',spec['date']),'url':spec['url']}
 MEMPHIS_YARDS={
- 'Pull-A-Part Memphis':{'name':'Pull-A-Part Memphis','address':'2955 Farrisview Blvd, Memphis, TN 38118, USA','phone':'901-543-5400','state':'TN','url':DIRECTORY+'/pull-a-part/pull-a-part-memphis','slug':'pull-a-part-memphis','official':'https://www.pullapart.com/locations/tennessee/memphis/','pricing':'https://www.pullapart.com/parts/parts-pricing/'},
+ 'Pull-A-Part Memphis':{'name':'Pull-A-Part Memphis','address':'2955 Farrisview Blvd, Memphis, TN 38118, USA','phone':'901-543-5400','state':'TN','url':DIRECTORY+'/pull-a-part/pull-a-part-memphis','slug':'pull-a-part-memphis','official':'https://www.pullapart.com/locations/tennessee/memphis/','pricing':'https://www.pullapart.com/used-auto-parts/parts-pricing/'},
  'Pick Your Part Memphis':{'name':'Pick Your Part Memphis','address':'966 W Mitchell Rd, Memphis, TN 38109, USA','phone':'901-785-9285','state':'TN','url':DIRECTORY+'/lkq-pick-your-part/pick-your-part-memphis','slug':'pick-your-part-memphis','official':'https://www.pyp.com/inventory/memphis-1215','pricing':'https://www.pyp.com/prices/memphis-1215/'}}
 YARDS.update(MEMPHIS_YARDS)
 TRIP_CITIES={'twin_cities':{'label':'A day in the Twin Cities','state':'MN','yards':list(LEGACY_YARDS)},'memphis':{'label':'A day in Memphis','state':'TN','yards':list(MEMPHIS_YARDS)}}
@@ -307,6 +339,33 @@ def import_comps(text):
   STATE['comps']=list(d.values()); save()
  return len(rows)
 
+def parse_memphis_prices(html,yard):
+ spec=MEMPHIS_CATALOGS[yard]
+ if yard=='Pull-A-Part Memphis' and 'Pull-A-Part - Memphis' not in html and 'Pull-A-Part Memphis' not in html: raise ValueError('Memphis not listed in chain catalog')
+ p=Tables(); p.feed(html); rows={}
+ wanted={x.upper():x for x in spec['map'].values()}
+ def dollars(v):
+  if not v.strip(): return 0.0
+  if not re.fullmatch(r'\$[\d,]+\.\d{2}',v.strip()): raise ValueError('Unrecognized price cell')
+  return float(v.strip()[1:].replace(',',''))
+ for row in p.rows:
+  if len(row)!=3: continue
+  label=row[0].strip().upper()
+  if label not in wanted: continue
+  base=dollars(row[1]); core=dollars(row[2])
+  if base<=0: raise ValueError('Invalid base price')
+  rows[wanted[label]]=[base,core]
+ if not set(wanted.values())<=set(rows): raise ValueError('Price catalog incomplete; retained previous snapshot')
+ return rows
+
+def refresh_memphis_prices(yard):
+ spec=MEMPHIS_CATALOGS[yard]
+ rows=parse_memphis_prices(fetch(spec['url']),yard)
+ with LOCK:
+  STATE['memphis_price_catalogs'][yard]={'rows':rows,'date':now().date().isoformat()}
+  save()
+ log(f'{yard}: refreshed {len(rows)} mapped local price categories')
+
 def refresh(only_yards=None):
  global RUNNING
  if not SCAN.acquire(blocking=False): return
@@ -328,6 +387,10 @@ def refresh(only_yards=None):
     except Exception as e:
      with LOCK: STATE['status'][yard]['state']='Refresh failed — previous data retained'; save()
      log(f'{yard}: {e}')
+   for yard in targets:
+    if yard in MEMPHIS_CATALOGS:
+     try: refresh_memphis_prices(yard)
+     except Exception as e: log(f'{yard} pricing: {e}; last catalog retained')
    try:
     if not set(targets)&set(LEGACY_YARDS): raise LookupError('No Minnesota yard selected for this scan')
     prices=parse_prices(fetch(PRICE_URL))
@@ -386,13 +449,14 @@ def opportunities(s, state=None):
    if s['confirmed_only'] and not confirmed: continue
    if not s['allow_estimates'] and not usable: continue
    yo=yard_option(s,v['yard']); local=yo['prices'].get(r['pricekey']); legacy=v['yard'] in LEGACY_YARDS
-   price_known=local is not None or legacy
-   reference=MEMPHIS_REFERENCE_PRICES.get(v['yard'],{}).get(r['pricekey']); cost=local if local is not None else state['prices'].get(r['pricekey'],r['cost']) if legacy else reference if reference is not None else r['cost']; landed=round(cost*(1+s['tax']/100),2); fee=round(sale*s['fee']/100+s['order_fee'],2); reserve=round(sale*s['return_reserve']/100,2)
+   reference=memphis_price(state,v['yard'],r['id'])
+   price_known=local is not None or legacy or reference is not None
+   cost=local if local is not None else state['prices'].get(r['pricekey'],r['cost']) if legacy else reference['base']+reference['core'] if reference is not None else r['cost']; landed=round(cost*(1+s['tax']/100),2); fee=round(sale*s['fee']/100+s['order_fee'],2); reserve=round(sale*s['return_reserve']/100,2)
    profit=round(sale-landed-r['shipping']-fee-reserve,2); roi=round(100*profit/landed,1)
    score=round(profit/max(5,r['minutes'])*confidence*(1+max(0,7-days)*.04),3)
    ident=v['yard']+'|'+v['vin']+'|'+r['id']; query=r['query'] if r['model']!='*' else f"{v['year']} {v.get('make','')} {v['model']} owner manual OEM"
    picked=state['picks'].get(ident,'')
-   result.append(dict(id=ident,rule_id=r['id'],yard=v['yard'],vehicle=f"{v['year']} {v['model']}",vin=v['vin'],row=v['row'],color=v['color'],added=v['added'],age=days,part=r['part'],cost=cost,landed=round(landed,2),sale=sale,shipping=r['shipping'],fees=round(fee,2),reserve=round(reserve,2),profit=profit,roi=roi,score=score,minutes=r['minutes'],tools=r['tools'],location=r['location'],check=r['check'],evidence=evidence,comps=sorted(comps,key=lambda x:x['sold_date'],reverse=True),confirmed=len(confirmed),count=len(usable),latest=max((c['sold_date'] for c in usable),default=''),sold_url=sold_link(query),picked=picked,research_snapshot=v.get('research_snapshot',False),inventory_source=v.get('source',''),source_url=v.get('source_url',YARDS[v['yard']]['url']),price_source='User-entered local price' if local is not None else ('Refreshed Minnesota label' if r['pricekey'] in state['prices'] else 'Minnesota baseline / verify checkout') if legacy else ('Published local price reference (verify fees and category)' if reference is not None else 'UNKNOWN local price — Minnesota fallback, research only'),price_known=price_known,eligible=price_known and not v.get('research_snapshot',False) and profit>=s['minimum_profit'] and roi>=s['minimum_roi'] and picked not in ('purchased','skip')))
+   result.append(dict(id=ident,rule_id=r['id'],yard=v['yard'],vehicle=f"{v['year']} {v['model']}",vin=v['vin'],row=v['row'],color=v['color'],added=v['added'],age=days,part=r['part'],cost=cost,landed=round(landed,2),sale=sale,shipping=r['shipping'],fees=round(fee,2),reserve=round(reserve,2),profit=profit,roi=roi,score=score,minutes=r['minutes'],tools=r['tools'],location=r['location'],check=r['check'],evidence=evidence,comps=sorted(comps,key=lambda x:x['sold_date'],reverse=True),confirmed=len(confirmed),count=len(usable),latest=max((c['sold_date'] for c in usable),default=''),sold_url=sold_link(query),picked=picked,research_snapshot=v.get('research_snapshot',False),inventory_source=v.get('source',''),source_url=v.get('source_url',YARDS[v['yard']]['url']),catalog_price=reference if local is None else None,official_price_url=YARDS[v['yard']].get('pricing',PRICE_URL),price_source='User-entered local price' if local is not None else ('Refreshed Minnesota label' if r['pricekey'] in state['prices'] else 'Minnesota baseline / verify checkout') if legacy else (('Published catalog: '+reference['label']+' (checked '+reference['date']+'; core included, confirm fees)') if reference is not None else 'UNKNOWN local price — Minnesota fallback, research only'),price_known=price_known,eligible=price_known and not v.get('research_snapshot',False) and profit>=s['minimum_profit'] and roi>=s['minimum_roi'] and picked not in ('purchased','skip')))
  return sorted(result,key=lambda x:(x['eligible'],x['score']),reverse=True)
 
 def mins(x): h,m=map(int,x.split(':')); return h*60+m
@@ -433,7 +497,7 @@ def view(state=None):
   s=region_settings(state['settings']); selected=set(s['selected_yards']); vehicles=[v for v in state['vehicles'] if v['yard'] in selected]; ops=opportunities(s,{**state,'vehicles':vehicles}); p=plan(s,ops)
   status={y:state['status'].get(y,{'state':'Awaiting first scan','count':0,'last_success':''}) for y in s['selected_yards'] if y in YARDS}
   catalog={y:{**v,'options':yard_option(s,y)} for y,v in YARDS.items() if y in selected}
-  return {'trip_cities':TRIP_CITIES,'settings':s,'vehicles':vehicles,'opportunities':ops,'plan':p,'status':status,'catalog':catalog,'states':STATE_NAMES,'pricekeys':sorted({r['pricekey'] for r in RULES}),'pricing_status':state['pricing_status'] if selected&set(LEGACY_YARDS) else 'Enter local prices per yard; Minnesota prices are not applied as known prices.','log':state['log'][:30],'running':RUNNING,'last_scan':state['scan_at'],'comps':state['comps'],'rules':RULES,'ledger':state['ledger'],'today':now().date().isoformat(),'sources':{**{k:v['url'] for k,v in catalog.items()},'directory':DIRECTORY+'/locations','official_inventory':'https://upullrparts.com/inventory/' if selected&set(LEGACY_YARDS) else '', 'pricing':PRICE_URL if selected&set(LEGACY_YARDS) else ''}}
+  return {'trip_cities':TRIP_CITIES,'settings':s,'vehicles':vehicles,'opportunities':ops,'plan':p,'status':status,'catalog':catalog,'local_price_catalogs':{y:{'url':MEMPHIS_CATALOGS[y]['url'],'date':state.get('memphis_price_catalogs',{}).get(y,{}).get('date',MEMPHIS_CATALOGS[y]['date']),'mapped_rules':len(MEMPHIS_CATALOGS[y]['map'])} for y in selected if y in MEMPHIS_CATALOGS},'states':STATE_NAMES,'pricekeys':sorted({r['pricekey'] for r in RULES}),'pricing_status':state['pricing_status'] if selected&set(LEGACY_YARDS) else 'Memphis: published catalog references with core included when mapped. Unmatched parts require local prices. Check official checkout fees.','log':state['log'][:30],'running':RUNNING,'last_scan':state['scan_at'],'comps':state['comps'],'rules':RULES,'ledger':state['ledger'],'today':now().date().isoformat(),'sources':{**{k:v['url'] for k,v in catalog.items()},'directory':DIRECTORY+'/locations','official_inventory':'https://upullrparts.com/inventory/' if selected&set(LEGACY_YARDS) else '', 'pricing':PRICE_URL if selected&set(LEGACY_YARDS) else ''}}
 
 def validated_settings(p, current):
  with LOCK:
