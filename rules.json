@@ -205,7 +205,7 @@
       "8 mm socket",
       "10 mm socket",
       "13 mm socket",
-      "T20\u2013T30 Torx",
+      "T20–T30 Torx",
       "Ratchet",
       "Extension",
       "Trim clip pliers"
@@ -602,5 +602,545 @@
     "location": "Glove box or seat pockets.",
     "check": "Complete matching year and model; avoid common low-value sets.",
     "query": "1980-2026 * Original owner manual set OEM"
+  },
+  {
+    "id": "lex-gs-nav",
+    "model": "GS350|GS 350|GS430|GS 430",
+    "years": [
+      2006,
+      2007
+    ],
+    "part": "Factory navigation / radio / climate display assembly",
+    "pricekey": "NAVIGATION DISPLAY",
+    "cost": 65,
+    "estimate": 350,
+    "shipping": 25,
+    "minutes": 25,
+    "tools": [
+      "Plastic trim tools",
+      "Socket set (7–13 mm)",
+      "1/4-inch ratchet",
+      "Extension",
+      "Torx bits",
+      "Trim clip pliers"
+    ],
+    "location": "Center dash stack",
+    "check": "Navigation-equipped only; complete matched radio/climate assembly, verify OEM numbers and working display.",
+    "query": "2006 2007 Lexus GS350 GS430 navigation radio climate display assembly OEM",
+    "research_rule": true,
+    "local_only": false
+  },
+  {
+    "id": "q50-adaptive-led",
+    "model": "Q50",
+    "years": [
+      2014,
+      2017
+    ],
+    "part": "Adaptive LED headlight (one side)",
+    "pricekey": "HEADLAMP HID",
+    "cost": 90,
+    "estimate": 260,
+    "shipping": 45,
+    "minutes": 40,
+    "tools": [
+      "Plastic trim tools",
+      "Socket set (7–13 mm)",
+      "1/4-inch ratchet",
+      "Extension",
+      "Torx bits",
+      "Trim clip pliers"
+    ],
+    "location": "Front bumper / headlamp mounts",
+    "check": "Adaptive LED only; verify side, modules, tabs, lens and moisture. Not standard LED.",
+    "query": "2014 2017 Infiniti Q50 adaptive LED headlight OEM",
+    "research_rule": true,
+    "local_only": false
+  },
+  {
+    "id": "q50-nav",
+    "model": "Q50",
+    "years": [
+      2014,
+      2015
+    ],
+    "part": "Upper navigation display",
+    "pricekey": "NAVIGATION DISPLAY",
+    "cost": 45,
+    "estimate": 160,
+    "shipping": 16,
+    "minutes": 20,
+    "tools": [
+      "Plastic trim tools",
+      "Socket set (7–13 mm)",
+      "1/4-inch ratchet",
+      "Extension",
+      "Torx bits",
+      "Trim clip pliers"
+    ],
+    "location": "Center dash upper screen",
+    "check": "Verify navigation option, production date and exact 28387 part number. Not lower touchscreen.",
+    "query": "2014 2015 Infiniti Q50 upper navigation display screen OEM 28387",
+    "research_rule": true,
+    "local_only": false
+  },
+  {
+    "id": "q50-camera-mirror",
+    "model": "Q50",
+    "years": [
+      2014,
+      2020
+    ],
+    "part": "Power mirror with surround-view camera",
+    "pricekey": "MIRROR EXTERIOR",
+    "cost": 35,
+    "estimate": 200,
+    "shipping": 20,
+    "minutes": 20,
+    "tools": [
+      "Plastic trim tools",
+      "Socket set (7–13 mm)",
+      "1/4-inch ratchet",
+      "Extension",
+      "Torx bits",
+      "Trim clip pliers"
+    ],
+    "location": "Front door mirror mounting behind trim",
+    "check": "Camera-equipped only, connector count, folding/memory and glass; match side.",
+    "query": "2014 2020 Infiniti Q50 side door mirror camera OEM",
+    "research_rule": true,
+    "local_only": false
+  },
+  {
+    "id": "q50-tail",
+    "model": "Q50",
+    "years": [
+      2014,
+      2017
+    ],
+    "part": "Outer LED tail lamp (one side)",
+    "pricekey": "TAILLIGHT",
+    "cost": 30,
+    "estimate": 70,
+    "shipping": 15,
+    "minutes": 10,
+    "tools": [
+      "Plastic trim tools",
+      "Socket set (7–13 mm)",
+      "1/4-inch ratchet",
+      "Extension",
+      "Torx bits",
+      "Trim clip pliers"
+    ],
+    "location": "Trunk side access panel",
+    "check": "Outer lamp only; check side, lens and connector.",
+    "query": "2014 2017 Infiniti Q50 outer tail light OEM",
+    "research_rule": true,
+    "local_only": false
+  },
+  {
+    "id": "lex-gs-ml",
+    "model": "GS350|GS 350|GS430|GS 430|GS460|GS 460",
+    "years": [
+      2006,
+      2011
+    ],
+    "part": "Mark Levinson premium amplifier",
+    "pricekey": "AMPLIFIER/EQUALIZER",
+    "cost": 30,
+    "estimate": 160,
+    "shipping": 15,
+    "minutes": 20,
+    "tools": [
+      "Plastic trim tools",
+      "Socket set (7–13 mm)",
+      "1/4-inch ratchet",
+      "Extension",
+      "Torx bits",
+      "Trim clip pliers"
+    ],
+    "location": "Trunk side behind trim",
+    "check": "Only Mark Levinson; verify exact 86280 number, dry connectors, test.",
+    "query": "2006 2011 Lexus GS350 Mark Levinson amplifier 86280-0W470 OEM",
+    "research_rule": true,
+    "local_only": false
+  },
+  {
+    "id": "gm-z71-cluster",
+    "model": "SILVERADO 1500|SIERRA 1500|TAHOE|SUBURBAN",
+    "years": [
+      2007,
+      2013
+    ],
+    "part": "Z71 carbon-style instrument cluster",
+    "pricekey": "INSTRUMENT CLUSTER",
+    "cost": 45,
+    "estimate": 110,
+    "shipping": 15,
+    "minutes": 15,
+    "tools": [
+      "Plastic trim tools",
+      "Socket set (7–13 mm)",
+      "1/4-inch ratchet",
+      "Extension",
+      "Torx bits",
+      "Trim clip pliers"
+    ],
+    "location": "Dash behind bezel",
+    "check": "Carbon-style Z71 cluster only; record displayed mileage, exact part and coding.",
+    "query": "2007 2013 Silverado Tahoe Z71 carbon instrument cluster OEM",
+    "research_rule": true,
+    "local_only": false
+  },
+  {
+    "id": "gm-hd-mirror",
+    "model": "SILVERADO 2500|SILVERADO 3500|SIERRA 2500|SIERRA 3500|SILVERADO 2500HD|SIERRA 2500HD",
+    "years": [
+      2007,
+      2014
+    ],
+    "part": "Factory power extending tow mirror",
+    "pricekey": "MIRROR EXTERIOR",
+    "cost": 35,
+    "estimate": 180,
+    "shipping": 28,
+    "minutes": 20,
+    "tools": [
+      "Plastic trim tools",
+      "Socket set (7–13 mm)",
+      "1/4-inch ratchet",
+      "Extension",
+      "Torx bits",
+      "Trim clip pliers"
+    ],
+    "location": "Door mirror mounting",
+    "check": "OEM tow mirror with power functions; verify side and electrical options.",
+    "query": "2007 2014 Silverado Sierra HD OEM power towing mirror",
+    "research_rule": true,
+    "local_only": false
+  },
+  {
+    "id": "ford-tow-mirror",
+    "model": "F-250|F250|F-350|F350|F-450|F450",
+    "years": [
+      2008,
+      2016
+    ],
+    "part": "OEM power telescoping tow mirror",
+    "pricekey": "MIRROR EXTERIOR",
+    "cost": 40,
+    "estimate": 220,
+    "shipping": 30,
+    "minutes": 20,
+    "tools": [
+      "Plastic trim tools",
+      "Socket set (7–13 mm)",
+      "1/4-inch ratchet",
+      "Extension",
+      "Torx bits",
+      "Trim clip pliers"
+    ],
+    "location": "Door mirror mounting",
+    "check": "Verify telescoping, power fold, connectors and side; not aftermarket.",
+    "query": "2008 2016 Ford Super Duty OEM power telescoping tow mirror",
+    "research_rule": true,
+    "local_only": false
+  },
+  {
+    "id": "ford-sync3",
+    "model": "F-150|F150|F-250|F250|EXPLORER|EDGE|ESCAPE|FUSION",
+    "years": [
+      2016,
+      2020
+    ],
+    "part": "SYNC 3 APIM with touchscreen",
+    "pricekey": "NAVIGATION DISPLAY",
+    "cost": 65,
+    "estimate": 240,
+    "shipping": 20,
+    "minutes": 25,
+    "tools": [
+      "Plastic trim tools",
+      "Socket set (7–13 mm)",
+      "1/4-inch ratchet",
+      "Extension",
+      "Torx bits",
+      "Trim clip pliers"
+    ],
+    "location": "Center dash",
+    "check": "SYNC 3 only; verify APIM and display together, navigation variant, exact numbers; programming required.",
+    "query": "Ford SYNC 3 APIM 8 inch screen OEM",
+    "research_rule": true,
+    "local_only": false
+  },
+  {
+    "id": "gm-hmi",
+    "model": "SILVERADO 1500|SIERRA 1500|TAHOE|SUBURBAN|YUKON",
+    "years": [
+      2014,
+      2018
+    ],
+    "part": "MyLink IO5/IO6 HMI module",
+    "pricekey": "ELECT MODULE OTHER THAN ECM",
+    "cost": 25,
+    "estimate": 180,
+    "shipping": 12,
+    "minutes": 20,
+    "tools": [
+      "Plastic trim tools",
+      "Socket set (7–13 mm)",
+      "1/4-inch ratchet",
+      "Extension",
+      "Torx bits",
+      "Trim clip pliers"
+    ],
+    "location": "Behind glovebox or dash, varies",
+    "check": "IO5/IO6 option; confirm exact number, VIN programming required.",
+    "query": "2014 2018 Silverado Tahoe IO5 IO6 HMI module OEM",
+    "research_rule": true,
+    "local_only": false
+  },
+  {
+    "id": "bmw-cic",
+    "model": "328I|335I|330I|3 SERIES",
+    "years": [
+      2009,
+      2013
+    ],
+    "part": "CIC navigation head unit",
+    "pricekey": "NAVIGATION DISPLAY",
+    "cost": 55,
+    "estimate": 230,
+    "shipping": 20,
+    "minutes": 25,
+    "tools": [
+      "Plastic trim tools",
+      "Socket set (7–13 mm)",
+      "1/4-inch ratchet",
+      "Extension",
+      "Torx bits",
+      "Trim clip pliers"
+    ],
+    "location": "Center dash behind climate trim",
+    "check": "Verify CIC not CCC, E90/E92 chassis and exact number; coding required.",
+    "query": "BMW E90 E92 CIC navigation head unit OEM",
+    "research_rule": true,
+    "local_only": false
+  },
+  {
+    "id": "bmw-idrive",
+    "model": "328I|335I|330I|3 SERIES",
+    "years": [
+      2009,
+      2013
+    ],
+    "part": "CIC iDrive controller",
+    "pricekey": "SWITCH-MULTI",
+    "cost": 18,
+    "estimate": 100,
+    "shipping": 10,
+    "minutes": 10,
+    "tools": [
+      "Plastic trim tools",
+      "Socket set (7–13 mm)",
+      "1/4-inch ratchet",
+      "Extension",
+      "Torx bits",
+      "Trim clip pliers"
+    ],
+    "location": "Center console",
+    "check": "CIC controller with correct button layout; verify chassis and connector.",
+    "query": "BMW E90 CIC iDrive controller OEM",
+    "research_rule": true,
+    "local_only": false
+  },
+  {
+    "id": "mustang-mach",
+    "model": "MUSTANG",
+    "years": [
+      2001,
+      2004
+    ],
+    "part": "Mach 460 six-disc stereo",
+    "pricekey": "RADIO RECEIVER",
+    "cost": 35,
+    "estimate": 140,
+    "shipping": 18,
+    "minutes": 15,
+    "tools": [
+      "Plastic trim tools",
+      "Socket set (7–13 mm)",
+      "1/4-inch ratchet",
+      "Extension",
+      "Torx bits",
+      "Trim clip pliers"
+    ],
+    "location": "Center dash",
+    "check": "Match Mach 460 6-disc OEM number and working mechanism; not base radio.",
+    "query": "2001 2004 Ford Mustang Mach 460 6 disc radio 2R3T18C815BA",
+    "research_rule": true,
+    "local_only": false
+  },
+  {
+    "id": "toyota-nav",
+    "model": "4RUNNER|HIGHLANDER|TACOMA|TUNDRA",
+    "years": [
+      2014,
+      2019
+    ],
+    "part": "Factory JBL navigation receiver",
+    "pricekey": "NAVIGATION DISPLAY",
+    "cost": 65,
+    "estimate": 250,
+    "shipping": 22,
+    "minutes": 25,
+    "tools": [
+      "Plastic trim tools",
+      "Socket set (7–13 mm)",
+      "1/4-inch ratchet",
+      "Extension",
+      "Torx bits",
+      "Trim clip pliers"
+    ],
+    "location": "Center dash",
+    "check": "JBL/navigation option only; match vehicle-specific part number; not interchangeable across models.",
+    "query": "{year} {make} {model} JBL navigation radio OEM",
+    "research_rule": true,
+    "local_only": false
+  },
+  {
+    "id": "honda-nav",
+    "model": "ACCORD",
+    "years": [
+      2008,
+      2012
+    ],
+    "part": "Factory navigation display / control",
+    "pricekey": "NAVIGATION DISPLAY",
+    "cost": 45,
+    "estimate": 170,
+    "shipping": 18,
+    "minutes": 25,
+    "tools": [
+      "Plastic trim tools",
+      "Socket set (7–13 mm)",
+      "1/4-inch ratchet",
+      "Extension",
+      "Torx bits",
+      "Trim clip pliers"
+    ],
+    "location": "Center dash",
+    "check": "Navigation trim only; sedan/coupe and production year; anti-theft code may be needed.",
+    "query": "2008 2012 Honda Accord OEM navigation display control",
+    "research_rule": true,
+    "local_only": false
+  },
+  {
+    "id": "sub-hk",
+    "model": "OUTBACK|LEGACY",
+    "years": [
+      2015,
+      2019
+    ],
+    "part": "Harman Kardon amplifier",
+    "pricekey": "AMPLIFIER/EQUALIZER",
+    "cost": 30,
+    "estimate": 150,
+    "shipping": 13,
+    "minutes": 20,
+    "tools": [
+      "Plastic trim tools",
+      "Socket set (7–13 mm)",
+      "1/4-inch ratchet",
+      "Extension",
+      "Torx bits",
+      "Trim clip pliers"
+    ],
+    "location": "Under seat or cargo trim",
+    "check": "Harman Kardon only; match part number and connector; water damage check.",
+    "query": "{year} Subaru {model} Harman Kardon amplifier OEM",
+    "research_rule": true,
+    "local_only": false
+  },
+  {
+    "id": "jeep-led",
+    "model": "GRAND CHEROKEE",
+    "years": [
+      2014,
+      2021
+    ],
+    "part": "Premium LED tail lamp (one side)",
+    "pricekey": "TAILLIGHT",
+    "cost": 30,
+    "estimate": 150,
+    "shipping": 20,
+    "minutes": 15,
+    "tools": [
+      "Plastic trim tools",
+      "Socket set (7–13 mm)",
+      "1/4-inch ratchet",
+      "Extension",
+      "Torx bits",
+      "Trim clip pliers"
+    ],
+    "location": "Rear hatch or body side mounting",
+    "check": "Match outer/inner, trim, year and side; not aftermarket.",
+    "query": "{year} Jeep Grand Cherokee OEM LED tail light outer",
+    "research_rule": true,
+    "local_only": false
+  },
+  {
+    "id": "gm-bed-cover",
+    "model": "SILVERADO 1500|SIERRA 1500|F-150|F150|TACOMA|TUNDRA",
+    "years": [
+      2014,
+      2022
+    ],
+    "part": "OEM removable tonneau cover (local resale)",
+    "pricekey": "TONNEAU COVER",
+    "cost": 65,
+    "estimate": 250,
+    "shipping": 0,
+    "minutes": 20,
+    "tools": [
+      "Plastic trim tools",
+      "Socket set (7–13 mm)",
+      "1/4-inch ratchet",
+      "Extension",
+      "Torx bits",
+      "Trim clip pliers"
+    ],
+    "location": "Truck bed rail clamps",
+    "check": "Factory cover, correct bed length, complete mounting hardware; local pickup only, not an eBay shipping estimate.",
+    "query": "{year} {make} {model} OEM tonneau cover",
+    "research_rule": true,
+    "local_only": true
+  },
+  {
+    "id": "volvo-screen",
+    "model": "S60|V60|XC60",
+    "years": [
+      2011,
+      2017
+    ],
+    "part": "Factory Sensus navigation display",
+    "pricekey": "NAVIGATION DISPLAY",
+    "cost": 45,
+    "estimate": 150,
+    "shipping": 15,
+    "minutes": 20,
+    "tools": [
+      "Plastic trim tools",
+      "Socket set (7–13 mm)",
+      "1/4-inch ratchet",
+      "Extension",
+      "Torx bits",
+      "Trim clip pliers"
+    ],
+    "location": "Upper center dash",
+    "check": "Match display size, Sensus version, OEM number and option.",
+    "query": "{year} Volvo {model} Sensus navigation display OEM",
+    "research_rule": true,
+    "local_only": false
   }
 ]
