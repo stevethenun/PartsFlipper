@@ -1,0 +1,272 @@
+{
+  "version": 1,
+  "checked": "2026-12-06",
+  "scanned_yards": {
+    "East Bethel": 220,
+    "Rosemount": 242,
+    "Pick Your Part Memphis": 1033,
+    "Pull-A-Part Memphis": 1256
+  },
+  "yard_prices": {
+    "East Bethel": {
+      "AMPLIFIER/EQUALIZER": [
+        17.53,
+        null
+      ],
+      "ELECT MODULE OTHER THAN ECM": [
+        12.58,
+        null
+      ],
+      "CONSOLE (ANY)": [
+        29.14,
+        null
+      ],
+      "BEZEL": [
+        10.13,
+        null
+      ],
+      "TAILLIGHT": [
+        28.85,
+        null
+      ],
+      "HEADLAMP HID": [
+        54.56,
+        null
+      ],
+      "CONSOLE LID": [
+        15.98,
+        null
+      ],
+      "CARGO COVER": [
+        17.16,
+        null
+      ],
+      "ABS PUMP": [
+        38.46,
+        null
+      ],
+      "ECM": [
+        12.58,
+        null
+      ],
+      "RADIO-CD PLAYER": [
+        31.05,
+        null
+      ]
+    },
+    "Rosemount": {
+      "AMPLIFIER/EQUALIZER": [
+        17.53,
+        null
+      ],
+      "ELECT MODULE OTHER THAN ECM": [
+        12.58,
+        null
+      ],
+      "CONSOLE (ANY)": [
+        29.14,
+        null
+      ],
+      "BEZEL": [
+        10.13,
+        null
+      ],
+      "TAILLIGHT": [
+        28.85,
+        null
+      ],
+      "HEADLAMP HID": [
+        54.56,
+        null
+      ],
+      "CONSOLE LID": [
+        15.98,
+        null
+      ],
+      "CARGO COVER": [
+        17.16,
+        null
+      ],
+      "ABS PUMP": [
+        38.46,
+        null
+      ],
+      "ECM": [
+        12.58,
+        null
+      ],
+      "RADIO-CD PLAYER": [
+        31.05,
+        null
+      ]
+    },
+    "Pull-A-Part Memphis": {
+      "AMPLIFIER/EQUALIZER": [
+        28.95,
+        0.0
+      ],
+      "CARGO COVER": [
+        16.95,
+        0.0
+      ],
+      "CONSOLE LID": [
+        8.75,
+        0.0
+      ],
+      "HEADLAMP HID": [
+        87.95,
+        0.0
+      ],
+      "TAILLIGHT": [
+        27.95,
+        0.0
+      ]
+    }
+  },
+  "checked_jobs": [
+    {
+      "id": "family-fd6b2917fe51cfdeb4",
+      "date": "2026-12-06",
+      "result": "sold_evidence"
+    },
+    {
+      "id": "family-10cc322152e61a8c61",
+      "date": "2026-12-06",
+      "result": "sold_evidence"
+    },
+    {
+      "id": "family-ea8c288b49d7d7fe28",
+      "date": "2026-12-06",
+      "result": "sold_evidence"
+    },
+    {
+      "id": "family-00600df39d1d393daf",
+      "date": "2026-12-06",
+      "result": "sold_evidence"
+    }
+  ],
+  "discoveries": [
+    {
+      "id": "market-lex-is-nav-53050",
+      "make": "Lexus",
+      "model": "IS250",
+      "year_start": 2006,
+      "year_end": 2009,
+      "part_number": "86111-53050",
+      "part": "Factory navigation display / head unit",
+      "category": "stereo",
+      "yard_label": "RADIO-CD PLAYER",
+      "shipping": 22,
+      "minutes": 22,
+      "verify": "Look for factory navigation and match the exact OEM label, screen layout and connectors. Do not pool digitizers, bare screens, incomplete units or refurbished examples.",
+      "sales": [
+        {
+          "url": "https://www.ebay.com/itm/358361932965",
+          "sold_date": "2026-09-22",
+          "price": 279.99,
+          "status": "displayed",
+          "notes": "Exact used 86111-53050; displayed sold price."
+        },
+        {
+          "url": "https://www.ebay.com/itm/396293829490",
+          "sold_date": "2026-08-01",
+          "price": 239.99,
+          "status": "displayed",
+          "notes": "Historical used label match; older than the default pricing window."
+        }
+      ]
+    },
+    {
+      "id": "market-lex-is350-nav-53050",
+      "make": "Lexus",
+      "model": "IS350",
+      "year_start": 2006,
+      "year_end": 2009,
+      "part_number": "86111-53050",
+      "part": "Factory navigation display / head unit",
+      "category": "stereo",
+      "yard_label": "RADIO-CD PLAYER",
+      "shipping": 22,
+      "minutes": 22,
+      "verify": "IS350 with factory navigation only; exact 86111-53050 label, wiring and included electronics. This is the same market as the IS250 when the label agrees. Count the sales once.",
+      "sales": [
+        {
+          "url": "https://www.ebay.com/itm/358361932965",
+          "sold_date": "2026-09-22",
+          "price": 279.99,
+          "status": "displayed",
+          "notes": "Exact used 86111-53050; seller references IS250/IS350."
+        }
+      ]
+    },
+    {
+      "id": "market-lr4-front-lh-window",
+      "make": "Land Rover",
+      "model": "LR4",
+      "year_start": 2010,
+      "year_end": 2016,
+      "part_number": "AH2215B553AA",
+      "part": "Left front power window motor",
+      "category": "door-motors",
+      "yard_label": "WINDOW MOTOR",
+      "shipping": 11,
+      "minutes": 24,
+      "verify": "Left front motor, not the regulator or passenger unit. Verify door side, connector, exact label and working order.",
+      "sales": [
+        {
+          "url": "https://www.ebay.com/itm/366534655707",
+          "sold_date": "2026-10-13",
+          "price": 49,
+          "status": "displayed",
+          "notes": "Used left-front LR4 motor. One price point, not a trip anchor."
+        }
+      ]
+    },
+    {
+      "id": "market-seq-wheelcap-af010-set",
+      "make": "Toyota",
+      "model": "Sequoia",
+      "year_start": 2001,
+      "year_end": 2004,
+      "part_number": "42603-AF010",
+      "part": "Factory wheel center cap set of four",
+      "category": "wheel-trim",
+      "yard_label": "HUB CAP",
+      "shipping": 16,
+      "minutes": 12,
+      "verify": "Buy only matching OEM finish and four uncracked sets of clips. This is the set-of-four market; ask if the yard prices caps individually. Do not compare one cap to a four-piece set.",
+      "sales": [
+        {
+          "url": "https://www.ebay.com/itm/227544919769",
+          "sold_date": "2026-09-30",
+          "price": 84.99,
+          "status": "displayed",
+          "notes": "Used OEM set of four. Price is for the full set, not each cap."
+        }
+      ]
+    },
+    {
+      "id": "market-f150-center-cap-fb",
+      "make": "Ford",
+      "model": "F150",
+      "year_start": 2009,
+      "year_end": 2014,
+      "part_number": "9L34-1A096-FB",
+      "part": "Chrome wheel center cap, single",
+      "category": "wheel-trim",
+      "yard_label": "HUB CAP",
+      "shipping": 8,
+      "minutes": 4,
+      "verify": "Check actual wheel type, exact molded label and tabs. One cap only; keep polished vs painted and single vs set distinct.",
+      "sales": [
+        {
+          "url": "https://www.ebay.com/itm/257754701298",
+          "sold_date": "2026-09-27",
+          "price": 29.95,
+          "status": "displayed",
+          "notes": "Single used OEM cap sold display, not the price of four."
+        }
+      ]
+    }
+  ]
+}
