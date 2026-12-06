@@ -231,9 +231,35 @@ class Hosted(app.Handler):
    ACCOUNTS[user]['profile']=profile; save_accounts(); return self.send({'ok':True})
   except (ValueError,KeyError,TypeError,AttributeError) as e: return self.send({'error':str(e)},code=400)
 
+def apply_owner_memphis_origin():
+ # Owner-only departure preset; never expose the configured address in source code or friend profiles.
+ origin=os.environ.get('FLIPPER_MEMPHIS_ORIGIN','').strip()
+ zip_code=os.environ.get('FLIPPER_MEMPHIS_ZIP','').strip()
+ if not origin: return
+ if zip_code and not re.fullmatch(r'\d{5}',zip_code): raise ValueError('Invalid Memphis departure ZIP')
+ marker=hashlib.sha256((origin+'|'+zip_code).encode()).hexdigest()
+ with app.LOCK:
+  if app.STATE.get('memphis_origin_preset')==marker: return
+  current=app.region_settings(app.STATE['settings'])
+  original_city=current['trip_city']
+  memphis=app.choose_city(current,'memphis')
+  if memphis['origin']!=origin:
+   options=copy.deepcopy(memphis.get('yard_options',{}))
+   for y in app.MEMPHIS_YARDS:
+    if y in options:
+     options[y]['verified']=False
+     options[y]['miles']=None
+   memphis['yard_options']=options
+  memphis['origin']=origin
+  memphis['home_zip']=zip_code
+  app.STATE['settings']=app.choose_city(memphis,original_city)
+  app.STATE['memphis_origin_preset']=marker
+  app.save()
+
 def main():
  if len(PASSWORD)<12: raise SystemExit('Set FLIPPER_PASSWORD to a unique password at least 12 characters long.')
  if not PUBLIC_URL.startswith('https://'): raise SystemExit('Set RENDER_EXTERNAL_URL or FLIPPER_PUBLIC_URL to the public HTTPS origin.')
+ apply_owner_memphis_origin()
  app.save(); threading.Thread(target=app.scheduler,daemon=True).start()
  server=ThreadingHTTPServer(('0.0.0.0',int(os.environ.get('PORT','10000'))),Hosted)
  print('Parts Flipper cloud service listening',flush=True); server.serve_forever()
