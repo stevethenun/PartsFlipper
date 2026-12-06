@@ -39,6 +39,12 @@ STATE['settings']={**DEFAULTS,**STATE.get('settings',{})}
 STATE.setdefault('ledger',[])
 STATE.setdefault('catalog',{})
 YARDS.update(STATE['catalog'])
+MEMPHIS_YARDS={
+ 'Pull-A-Part Memphis':{'name':'Pull-A-Part Memphis','address':'2955 Farrisview Blvd, Memphis, TN 38118, USA','phone':'901-543-5400','state':'TN','url':DIRECTORY+'/pull-a-part/pull-a-part-memphis','slug':'pull-a-part-memphis','official':'https://www.pullapart.com/locations/tennessee/memphis/','pricing':'https://www.pullapart.com/parts/parts-pricing/'},
+ 'Pick Your Part Memphis':{'name':'Pick Your Part Memphis','address':'966 W Mitchell Rd, Memphis, TN 38109, USA','phone':'901-785-9285','state':'TN','url':DIRECTORY+'/lkq-pick-your-part/pick-your-part-memphis','slug':'pick-your-part-memphis','official':'https://www.pyp.com/inventory/memphis-1215','pricing':'https://www.pyp.com/inventory/memphis-1215'}}
+YARDS.update(MEMPHIS_YARDS)
+TRIP_CITIES={'twin_cities':{'label':'A day in the Twin Cities','state':'MN','yards':list(LEGACY_YARDS)},'memphis':{'label':'A day in Memphis','state':'TN','yards':list(MEMPHIS_YARDS)}}
+TRIP_KEYS=('origin','home_zip','home_state','radius','selected_yards','yard_options','tax','out_east','out_rose','back_east','back_rose','between','fuel','admission','open','close','last_entry','start','end','lunch')
 STATE['catalog']=YARDS
 STATE.setdefault('scan_attempts',{})
 STATE['settings'].setdefault('selected_yards',list(LEGACY_YARDS))
@@ -46,7 +52,7 @@ STATE['settings'].setdefault('yard_options',{})
 STATE['settings'].setdefault('home_zip','')
 STATE['settings'].setdefault('home_state','MN')
 STATE['settings'].setdefault('radius',100)
-SUBSCRIPTIONS=lambda: set(STATE['settings']['selected_yards'])
+SUBSCRIPTIONS=lambda: set(LEGACY_YARDS)|set(MEMPHIS_YARDS)
 
 def save():
  with LOCK:
@@ -144,6 +150,36 @@ def register_yard(p):
 
 def region_settings(s, default_legacy=True):
  s={**DEFAULTS,**s}; s.setdefault('selected_yards',list(LEGACY_YARDS) if default_legacy else []); s.setdefault('yard_options',{}); s.setdefault('home_zip',''); s.setdefault('home_state','MN' if default_legacy else ''); s.setdefault('radius',100)
+ city=s.get('trip_city')
+ migrating=city not in TRIP_CITIES
+ if migrating:
+  city='memphis' if (s.get('home_state')=='TN' or any(y in MEMPHIS_YARDS for y in s['selected_yards'])) else 'twin_cities'
+ s['trip_city']=city
+ s.setdefault('city_profiles',{})
+ s['home_state']=TRIP_CITIES[city]['state']
+ s['selected_yards']=list(TRIP_CITIES[city]['yards'])
+ if migrating and city=='memphis' and not current_city_is_memphis(s):
+  s['origin']='Memphis, Tennessee, USA'
+ return s
+
+def current_city_is_memphis(s):
+ return s.get('trip_city')=='memphis' and s.get('home_zip','').startswith('38')
+
+def choose_city(current,city):
+ if city not in TRIP_CITIES: raise ValueError('Choose Twin Cities or Memphis.')
+ s=region_settings(current)
+ if s['trip_city']==city: return s
+ profiles=copy.deepcopy(s['city_profiles'])
+ profiles[s['trip_city']]={k:copy.deepcopy(s[k]) for k in TRIP_KEYS if k in s}
+ base={k:copy.deepcopy(DEFAULTS[k]) for k in TRIP_KEYS if k in DEFAULTS}
+ base.update(home_zip='',home_state=TRIP_CITIES[city]['state'],radius=100,selected_yards=list(TRIP_CITIES[city]['yards']),yard_options={})
+ if city=='memphis':
+  base.update(origin='Memphis, Tennessee, USA',tax=9.75,between=30,fuel=20,start='08:00',end='17:00')
+ else:
+  base['origin']=DEFAULTS['origin']
+ base.update(profiles.get(city,{}))
+ s.update(base)
+ s.update(trip_city=city,city_profiles=profiles,home_state=TRIP_CITIES[city]['state'],selected_yards=list(TRIP_CITIES[city]['yards']))
  return s
 
 def yard_option(s,y):
@@ -153,6 +189,9 @@ def yard_option(s,y):
 
 def update_region(s,p):
  result=region_settings(s)
+ if 'trip_city' in p: result=choose_city(result,p['trip_city'])
+ if 'selected_yards' in p and set(p['selected_yards'])!=set(TRIP_CITIES[result['trip_city']]['yards']): raise ValueError('Yards are fixed to the selected trip city.')
+ if 'home_state' in p and p['home_state']!=TRIP_CITIES[result['trip_city']]['state']: raise ValueError('Choose the trip city instead.')
  for key in ('home_zip','home_state'):
   if key in p: result[key]=str(p[key]).strip().upper()
  if result['home_zip'] and not re.fullmatch(r'\d{5}',result['home_zip']): raise ValueError('Enter a 5-digit US ZIP code.')
@@ -213,7 +252,7 @@ def parse_inventory(html,yard):
 
 def scan_yard(yard):
  url=YARDS[yard]['url']; first=fetch(url); rows,pages,total=parse_inventory(first,yard); raw=inventory_row_count(first)
- if pages is None or total is None or pages>60 or (total and not raw): raise ValueError('Unexpected inventory layout/count; retained previous snapshot')
+ if pages is None or total is None or pages>100 or (total and not raw): raise ValueError('Unexpected inventory layout/count; retained previous snapshot')
  for page in range(2,pages+1):
   time.sleep(1.1)
   page_html=fetch(url+'?'+urlencode({'page':page})); new,n,t=parse_inventory(page_html,yard); count=inventory_row_count(page_html)
@@ -387,7 +426,7 @@ def view(state=None):
   s=region_settings(state['settings']); selected=set(s['selected_yards']); vehicles=[v for v in state['vehicles'] if v['yard'] in selected]; ops=opportunities(s,{**state,'vehicles':vehicles}); p=plan(s,ops)
   status={y:state['status'].get(y,{'state':'Awaiting first scan','count':0,'last_success':''}) for y in s['selected_yards'] if y in YARDS}
   catalog={y:{**v,'options':yard_option(s,y)} for y,v in YARDS.items() if y in selected}
-  return {'settings':s,'vehicles':vehicles,'opportunities':ops,'plan':p,'status':status,'catalog':catalog,'states':STATE_NAMES,'pricekeys':sorted({r['pricekey'] for r in RULES}),'pricing_status':state['pricing_status'] if selected&set(LEGACY_YARDS) else 'Enter local prices per yard; Minnesota prices are not applied as known prices.','log':state['log'][:30],'running':RUNNING,'last_scan':state['scan_at'],'comps':state['comps'],'rules':RULES,'ledger':state['ledger'],'today':now().date().isoformat(),'sources':{**{k:v['url'] for k,v in catalog.items()},'directory':DIRECTORY+'/locations','official_inventory':'https://upullrparts.com/inventory/' if selected&set(LEGACY_YARDS) else '', 'pricing':PRICE_URL if selected&set(LEGACY_YARDS) else ''}}
+  return {'trip_cities':TRIP_CITIES,'settings':s,'vehicles':vehicles,'opportunities':ops,'plan':p,'status':status,'catalog':catalog,'states':STATE_NAMES,'pricekeys':sorted({r['pricekey'] for r in RULES}),'pricing_status':state['pricing_status'] if selected&set(LEGACY_YARDS) else 'Enter local prices per yard; Minnesota prices are not applied as known prices.','log':state['log'][:30],'running':RUNNING,'last_scan':state['scan_at'],'comps':state['comps'],'rules':RULES,'ledger':state['ledger'],'today':now().date().isoformat(),'sources':{**{k:v['url'] for k,v in catalog.items()},'directory':DIRECTORY+'/locations','official_inventory':'https://upullrparts.com/inventory/' if selected&set(LEGACY_YARDS) else '', 'pricing':PRICE_URL if selected&set(LEGACY_YARDS) else ''}}
 
 def validated_settings(p, current):
  with LOCK:
