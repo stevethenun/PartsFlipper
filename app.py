@@ -31,7 +31,7 @@ DEFAULTS={'origin':os.environ.get('FLIPPER_ORIGIN','Twin Cities, Minnesota, USA'
 LOCK=threading.RLock(); SCAN=threading.Lock(); RUNNING=False
 
 def load(p): return json.loads(p.read_text(encoding='utf-8'))
-RULES=load(ROOT/'rules.json')+load(ROOT/'premium_rules.json')
+RULES=load(ROOT/'rules.json')+load(ROOT/'premium_rules.json')+load(ROOT/'quick_rules.json')
 STATEFILE=DATA/'state.json'
 def initial():
  return {'settings':DEFAULTS.copy(),'vehicles':load(ROOT/'seed_inventory.json'),'comps':load(ROOT/'seed_comps.json'),'prices':{},'status':{y:{'state':'Research snapshot (partial)','count':0,'last_success':''} for y in YARDS},'pricing_status':'Published baseline prices; not yet refreshed','log':[],'scan_at':'','picks':{},'ledger':[]}
@@ -527,10 +527,13 @@ def premium_watchlist(s,state,day):
  result=[]
  for r in RULES:
   if not r.get('premium'): continue
-  comps=[c for c in state['comps'] if c['rule_id']==r['id'] and 0<=age(c['sold_date'],day)<=s['fresh_comps_days']]
+  window=min(r.get('watch_days',s['fresh_comps_days']),s['fresh_comps_days'])
+  comps=[c for c in state['comps'] if c['rule_id']==r['id'] and 0<=age(c['sold_date'],day)<=180]
   if s['confirmed_only']: comps=[c for c in comps if c['status']=='confirmed']
-  m=premium.market(comps,r['shipping'],s,r['return_floor'])
-  result.append({**r,'market':m,'recent_observations':len(comps),'sold_url':sold_link(r['query'])})
+  recent=[c for c in comps if age(c['sold_date'],day)<=window]
+  m=premium.market(recent,r['shipping'],s,r['return_floor'],r.get('min_net',premium.TARGET_NET))
+  result.append({**r,'market':m,'recent_observations':len(recent),'sold_url':sold_link(r['query']),
+   'window':window,'latest_samples':sorted(premium.usable_comps(comps),key=lambda c:c['sold_date'],reverse=True)[:3]})
  return sorted(result,key=lambda r:(bool(r['market'] and r['market']['repeats']>=premium.MIN_REPEATS),
      r['market']['checkout_cap'] if r['market'] else 0,r['market']['repeats'] if r['market'] else 0),reverse=True)
 
@@ -540,7 +543,9 @@ def premium_opportunities(s,state,day):
   m=r['market']
   if not m and (s['confirmed_only'] or not s['allow_estimates']): continue
   sale=m['sale'] if m else 0
-  repeated=bool(m and m['repeats']>=premium.MIN_REPEATS)
+  needed=r.get('min_repeats',premium.MIN_REPEATS)
+  floor=r.get('min_net',premium.TARGET_NET)
+  repeated=bool(m and m['repeats']>=needed)
   evidence=m['evidence'] if m else 'Estimate only'
   for v in state['vehicles']:
    if v['yard'] not in s['selected_yards']: continue
@@ -552,7 +557,7 @@ def premium_opportunities(s,state,day):
    uncertain=fit.startswith('Verify')
    yo=yard_option(s,yard); local=yo['prices'].get(r['pricekey'])
    reference=memphis_price(state,yard,r['id']) if not r['quote'] else None
-   listed=yard in LEGACY_YARDS and r['pricekey']=='ABS PUMP' and not r['quote']
+   listed=yard in LEGACY_YARDS and not r['quote'] and (r['pricekey']=='ABS PUMP' or r.get('quick'))
    known=local is not None or listed or reference is not None
    cost=local if local is not None else (state['prices'].get(r['pricekey'],r['cost'])+r['core']) if listed else (
      reference['base']+reference['core'] if reference else r['cost'])
@@ -561,10 +566,10 @@ def premium_opportunities(s,state,day):
    roi=round(100*profit/landed,1) if landed else 0
    stale=not premium.timely(state['status'].get(yard,{}),now()) or v.get('research_snapshot',False)
    ident=yard+'|'+v['vin']+'|'+r['id']; picked=state['picks'].get(ident,'')
-   priority=repeated and known and not uncertain and not stale and profit>=max(premium.TARGET_NET,s['minimum_profit']) and roi>=s['minimum_roi']
+   priority=repeated and known and not uncertain and not stale and profit>=max(floor,s['minimum_profit']) and roi>=s['minimum_roi']
    eligible=priority and picked not in ('purchased','skip')
    hold=('Checkout quote needed' if not known else 'Verify engine or trim by VIN' if uncertain else
-         'Inventory needs a fresh check' if stale else 'Need three recent matching sold prices' if not repeated else
+         'Inventory needs a fresh check' if stale else f'Need {needed} recent matching sold prices' if not repeated else
          'Below this trip’s profit / ROI hurdle' if not priority else 'Exact part label and condition must be checked')
    rows=m['comps'] if m else []
    result.append(dict(id=ident,rule_id=r['id'],yard=yard,vehicle=f"{v['year']} {v['model']}",vin=v['vin'],row=v['row'],color=v['color'],
@@ -574,9 +579,9 @@ def premium_opportunities(s,state,day):
     confirmed=m['confirmed'] if m else 0,count=len(rows),latest=max((c['sold_date'] for c in rows),default=''),sold_url=r['sold_url'],picked=picked,
     local_only=False,research_snapshot=stale,inventory_source=v.get('source',''),source_url=v.get('source_url',YARDS[yard]['url']),
     catalog_price=reference if local is None else None,official_price_url=YARDS[yard].get('pricing',PRICE_URL),
-    price_source='User-entered local price' if local is not None else 'MN ABS catalog, includes core; verify checkout classification' if listed else
+    price_source='User-entered local price' if local is not None else 'MN published catalog; verify checkout classification and core' if listed else
      'Published catalog base + core; verify warranty/fees' if reference else 'Get exact assembly quote at this yard',
-    price_known=known,eligible=eligible,priority=eligible,premium=True,market_verified=bool(m),part_numbers=r['part_numbers'],
+    price_known=known,eligible=eligible,priority=eligible and not r.get('quick'),premium=True,quick=r.get('quick',False),market_verified=bool(m),part_numbers=r['part_numbers'],
     checkout_cap=m['checkout_cap'] if repeated else None,hold_reason=hold,fit=fit))
  return result
 
@@ -732,9 +737,10 @@ for rid,date,price,item,notes in RESEARCH_COMPS:
  if (rid,url) not in known and rid in {r['id'] for r in RULES}:
   STATE['comps'].append(dict(rule_id=rid,sold_date=date,price=price,url=url,status='displayed',notes=notes))
 
-for row in csv.DictReader(io.StringIO((ROOT/'premium_comps.csv').read_text(encoding='utf-8'))):
- c=normalize_comp(row)
- if (c['rule_id'],c['url']) not in known: STATE['comps'].append(c)
+for filename in ('premium_comps.csv','quick_comps.csv'):
+ for row in csv.DictReader(io.StringIO((ROOT/filename).read_text(encoding='utf-8'))):
+  c=normalize_comp(row)
+  if (c['rule_id'],c['url']) not in known: STATE['comps'].append(c)
 
 if __name__=='__main__':
  raise SystemExit('Use python hosted.py for authenticated web service.')

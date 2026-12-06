@@ -44,7 +44,7 @@ def usable_comps(comps):
   if key not in by_id or c['status']=='confirmed': by_id[key]=c
  return sorted(by_id.values(), key=lambda c:c['price'])
 
-def market(comps,shipping,settings,reserve_floor):
+def market(comps,shipping,settings,reserve_floor,minimum_net=TARGET_NET):
  usable=usable_comps(comps)
  if not usable: return None
  confirmed=[c for c in usable if c['status']=='confirmed']
@@ -58,7 +58,7 @@ def market(comps,shipping,settings,reserve_floor):
  return {'sale':sale,'comps':usable,'confirmed':len(confirmed),'repeats':len(usable),
          'fees':fees,'reserve':reserve_cash,'available':available,
          'low':usable[0]['price'],'high':usable[-1]['price'],
-         'checkout_cap':max(0,math.floor(100*(available-max(TARGET_NET,settings['minimum_profit'])))/100),
+         'checkout_cap':max(0,math.floor(100*(available-max(minimum_net,settings['minimum_profit'])))/100),
          'evidence':'Confirmed' if len(confirmed)>=MIN_REPEATS else 'Displayed sale' if any(c['status']=='displayed' for c in pool) else 'Confirmed'}
 
 def timely(status, now):

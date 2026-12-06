@@ -37,7 +37,7 @@
     "core": 3,
     "estimate": 0,
     "shipping": 32,
-    "minutes": 50,
+    "minutes": 25,
     "return_floor": 15,
     "quote": false,
     "tools": [

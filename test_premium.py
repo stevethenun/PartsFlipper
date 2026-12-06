@@ -64,10 +64,20 @@ class PremiumTest(unittest.TestCase):
   self.assertEqual(row['hold_reason'],'Inventory needs a fresh check')
   self.assertFalse(row['eligible'])
 
+ def test_quick_has_separate_groups_and_age_limits(self):
+  rows={r['id']:r for r in app.premium_watchlist(self.settings,app.STATE,self.date.date())}
+  self.assertEqual(rows['quick-gmt800-long-gray']['market']['repeats'],2)
+  self.assertEqual(rows['quick-gm-short-beige']['market']['repeats'],1)
+  self.assertEqual(rows['quick-gmt800-long-gray']['market']['low'],100)
+  self.assertEqual(rows['quick-gm-short-beige']['market']['high'],54.95)
+  self.assertIsNone(rows['quick-odyssey-sunroof']['market'])
+  self.assertTrue(rows['quick-odyssey-sunroof']['latest_samples'])
+  self.assertEqual(len([r for r in rows.values() if r.get('quick')]),15)
+
  def test_no_part_number_data_is_never_a_premium_route(self):
   self.state['comps']=[]
   row=next(o for o in app.opportunities(self.settings,self.state) if o.get('premium'))
   self.assertIsNone(row['checkout_cap'])
   self.assertFalse(row['eligible'])
   self.assertFalse(row['market_verified'])
-  self.assertEqual(len(app.view(self.state)['premium_watchlist']),11)
+  self.assertEqual(len([r for r in app.view(self.state)['premium_watchlist'] if not r.get('quick')]),11)

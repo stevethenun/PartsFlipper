@@ -1,0 +1,708 @@
+[
+  {
+    "id": "quick-gmt800-long-gray",
+    "model": "SILVERADO|SIERRA",
+    "years": [
+      1999,
+      2006
+    ],
+    "donors": [
+      {
+        "model": "SILVERADO",
+        "start": 1999,
+        "end": 2006
+      },
+      {
+        "model": "SIERRA",
+        "start": 1999,
+        "end": 2006
+      }
+    ],
+    "part": "Overhead console \u00b7 GMT800 full-length gray",
+    "part_numbers": [
+      "Full-length gray \u00b7 map lamps + storage"
+    ],
+    "pricekey": "CONSOLE (ANY)",
+    "cost": 29.14,
+    "core": 0,
+    "estimate": 0,
+    "shipping": 18,
+    "minutes": 12,
+    "return_floor": 8,
+    "quote": false,
+    "tools": [
+      "Plastic trim pry tools",
+      "Small Torx and Phillips drivers",
+      "Phone camera",
+      "Fastener bag"
+    ],
+    "location": "Overhead at the front of the headliner.",
+    "check": "Full-length gray truck console with storage doors and original map lights. Check exact length, color, connector and rear mounting tabs; do not pool short 2-pin lights, beige, or SUV climate-control units.",
+    "query": "1999 2006 Silverado Sierra overhead console full length gray storage OEM -2pin -short -tan",
+    "technical_source": "",
+    "research_rule": true,
+    "premium": true,
+    "quick": true,
+    "watch_days": 60,
+    "min_net": 40,
+    "min_repeats": 2
+  },
+  {
+    "id": "quick-gm-short-beige",
+    "model": "SILVERADO|SIERRA|TAHOE|SUBURBAN|YUKON",
+    "years": [
+      2000,
+      2006
+    ],
+    "donors": [
+      {
+        "model": "SILVERADO",
+        "start": 2000,
+        "end": 2006
+      },
+      {
+        "model": "SIERRA",
+        "start": 2000,
+        "end": 2006
+      },
+      {
+        "model": "TAHOE",
+        "start": 2000,
+        "end": 2006
+      },
+      {
+        "model": "SUBURBAN",
+        "start": 2000,
+        "end": 2006
+      },
+      {
+        "model": "YUKON",
+        "start": 2000,
+        "end": 2006
+      }
+    ],
+    "part": "Overhead console \u00b7 GM short beige",
+    "part_numbers": [
+      "Beige short map-light console"
+    ],
+    "pricekey": "CONSOLE (ANY)",
+    "cost": 29.14,
+    "core": 0,
+    "estimate": 0,
+    "shipping": 13,
+    "minutes": 8,
+    "return_floor": 8,
+    "quote": false,
+    "tools": [
+      "Plastic trim pry tools",
+      "Small Torx and Phillips drivers",
+      "Phone camera",
+      "Fastener bag"
+    ],
+    "location": "Overhead at the front of the headliner.",
+    "check": "Short beige console, no HVAC controls. Match plugs, bezel size, compartment, and color. These are secondary add-ons, not reasons to drive.",
+    "query": "2000 2006 Tahoe Yukon Silverado overhead map console OEM beige -climate -long -homelink",
+    "technical_source": "",
+    "research_rule": true,
+    "premium": true,
+    "quick": true,
+    "watch_days": 60,
+    "min_net": 40,
+    "min_repeats": 2
+  },
+  {
+    "id": "quick-ram-roof-p74",
+    "model": "RAM1500|RAM2500|RAM3500",
+    "years": [
+      2002,
+      2005
+    ],
+    "donors": [
+      {
+        "model": "RAM1500",
+        "start": 2002,
+        "end": 2005
+      },
+      {
+        "model": "RAM2500",
+        "start": 2002,
+        "end": 2005
+      },
+      {
+        "model": "RAM3500",
+        "start": 2002,
+        "end": 2005
+      }
+    ],
+    "part": "Overhead console \u00b7 Dodge Ram P74 display",
+    "part_numbers": [
+      "56049706AF / P74 display"
+    ],
+    "pricekey": "CONSOLE (ANY)",
+    "cost": 29.14,
+    "core": 0,
+    "estimate": 0,
+    "shipping": 13,
+    "minutes": 10,
+    "return_floor": 8,
+    "quote": false,
+    "tools": [
+      "Plastic trim pry tools",
+      "Small Torx and Phillips drivers",
+      "Phone camera",
+      "Fastener bag"
+    ],
+    "location": "Overhead at the front of the headliner.",
+    "check": "Match the assembly/display label and included buttons; do not pool a bare lens, replacement bulbs, sunroof-only switch or a different connector.",
+    "query": "Dodge Ram 56049706AF P74 overhead console display OEM",
+    "technical_source": "",
+    "research_rule": true,
+    "premium": true,
+    "quick": true,
+    "watch_days": 60,
+    "min_net": 40,
+    "min_repeats": 2
+  },
+  {
+    "id": "quick-ram-roof-sunroof",
+    "model": "RAM1500|RAM2500|RAM3500",
+    "years": [
+      2002,
+      2005
+    ],
+    "donors": [
+      {
+        "model": "RAM1500",
+        "start": 2002,
+        "end": 2005
+      },
+      {
+        "model": "RAM2500",
+        "start": 2002,
+        "end": 2005
+      },
+      {
+        "model": "RAM3500",
+        "start": 2002,
+        "end": 2005
+      }
+    ],
+    "part": "Overhead console \u00b7 Dodge Ram with sunroof",
+    "part_numbers": [
+      "Sunroof switch \u00b7 full overhead assembly"
+    ],
+    "pricekey": "CONSOLE (ANY)",
+    "cost": 29.14,
+    "core": 0,
+    "estimate": 0,
+    "shipping": 13,
+    "minutes": 10,
+    "return_floor": 8,
+    "quote": false,
+    "tools": [
+      "Plastic trim pry tools",
+      "Small Torx and Phillips drivers",
+      "Phone camera",
+      "Fastener bag"
+    ],
+    "location": "Overhead at the front of the headliner.",
+    "check": "Compare display/buttons, actual sunroof switch, harness and shell color. A mere matching year does not confirm options.",
+    "query": "Dodge Ram overhead console sunroof switch complete 2002 2005 OEM -switch-only -lens",
+    "technical_source": "",
+    "research_rule": true,
+    "premium": true,
+    "quick": true,
+    "watch_days": 60,
+    "min_net": 40,
+    "min_repeats": 2
+  },
+  {
+    "id": "quick-tacoma-gray-tray",
+    "model": "TACOMA",
+    "years": [
+      2005,
+      2011
+    ],
+    "donors": [
+      {
+        "model": "TACOMA",
+        "start": 2005,
+        "end": 2011
+      }
+    ],
+    "part": "Overhead console \u00b7 Toyota Tacoma gray tray",
+    "part_numbers": [
+      "Gray overhead storage / sunglasses tray"
+    ],
+    "pricekey": "CONSOLE (ANY)",
+    "cost": 29.14,
+    "core": 0,
+    "estimate": 0,
+    "shipping": 13,
+    "minutes": 10,
+    "return_floor": 8,
+    "quote": false,
+    "tools": [
+      "Plastic trim pry tools",
+      "Small Torx and Phillips drivers",
+      "Phone camera",
+      "Fastener bag"
+    ],
+    "location": "Overhead at the front of the headliner.",
+    "check": "Match gray trim, cab, exact shell and console contents. No pooling with a compass/electronics bundle or another cab if the shell differs.",
+    "query": "2005 2011 Toyota Tacoma overhead console gray tray sunglasses OEM -repair",
+    "technical_source": "",
+    "research_rule": true,
+    "premium": true,
+    "quick": true,
+    "watch_days": 60,
+    "min_net": 40,
+    "min_repeats": 2
+  },
+  {
+    "id": "quick-tundra-brown-roof",
+    "model": "TUNDRA",
+    "years": [
+      2000,
+      2006
+    ],
+    "donors": [
+      {
+        "model": "TUNDRA",
+        "start": 2000,
+        "end": 2006
+      }
+    ],
+    "part": "Overhead console \u00b7 Toyota Tundra brown",
+    "part_numbers": [
+      "Brown map lights + sunglasses box"
+    ],
+    "pricekey": "CONSOLE (ANY)",
+    "cost": 29.14,
+    "core": 0,
+    "estimate": 0,
+    "shipping": 13,
+    "minutes": 10,
+    "return_floor": 8,
+    "quote": false,
+    "tools": [
+      "Plastic trim pry tools",
+      "Small Torx and Phillips drivers",
+      "Phone camera",
+      "Fastener bag"
+    ],
+    "location": "Overhead at the front of the headliner.",
+    "check": "Match brown finish and exact lights/storage configuration. Gray display versions are a separate market.",
+    "query": "2000 2006 Toyota Tundra brown overhead map light sunglasses console OEM -gray -compass",
+    "technical_source": "",
+    "research_rule": true,
+    "premium": true,
+    "quick": true,
+    "watch_days": 60,
+    "min_net": 40,
+    "min_repeats": 2
+  },
+  {
+    "id": "quick-4runner-radio-trim",
+    "model": "4RUNNER",
+    "years": [
+      2003,
+      2009
+    ],
+    "donors": [
+      {
+        "model": "4RUNNER",
+        "start": 2003,
+        "end": 2009
+      }
+    ],
+    "part": "Dash trim \u00b7 Toyota 4Runner radio/HVAC bezel",
+    "part_numbers": [
+      "Radio/HVAC bezel \u00b7 exact opening and finish"
+    ],
+    "pricekey": "BEZEL",
+    "cost": 10.13,
+    "core": 0,
+    "estimate": 0,
+    "shipping": 13,
+    "minutes": 12,
+    "return_floor": 8,
+    "quote": false,
+    "tools": [
+      "Plastic trim pry tools",
+      "Small Torx and Phillips drivers",
+      "Phone camera",
+      "Fastener bag"
+    ],
+    "location": "Interior center dash or floor console area.",
+    "check": "Check matching opening, color and navigation/manual climate fit; photo-match the current comp. No bundled electronics in this comp group.",
+    "query": "Toyota 4Runner 2003 2009 dash radio climate control bezel OEM trim -aftermarket -carbon",
+    "technical_source": "",
+    "research_rule": true,
+    "premium": true,
+    "quick": true,
+    "watch_days": 60,
+    "min_net": 40,
+    "min_repeats": 2
+  },
+  {
+    "id": "quick-element-sc-floor",
+    "model": "ELEMENT",
+    "years": [
+      2007,
+      2010
+    ],
+    "donors": [
+      {
+        "model": "ELEMENT",
+        "start": 2007,
+        "end": 2010,
+        "must": "SC"
+      }
+    ],
+    "part": "Center console \u00b7 Honda Element SC",
+    "part_numbers": [
+      "SC full front floor console \u00b7 not EX/LX"
+    ],
+    "pricekey": "CONSOLE (ANY)",
+    "cost": 29.14,
+    "core": 0,
+    "estimate": 0,
+    "shipping": 50,
+    "minutes": 25,
+    "return_floor": 8,
+    "quote": true,
+    "tools": [
+      "Plastic trim pry tools",
+      "Small Torx and Phillips drivers",
+      "Phone camera",
+      "Fastener bag"
+    ],
+    "location": "Interior center dash or floor console area.",
+    "check": "SC submodel only. Check the complete floor console trim, lids, mounting brackets and plastics against photos. Not an EX/LX cup holder or dash surround. One high sale is a lead, not a forecast.",
+    "query": "Honda Element SC OEM complete front center floor console SC -cupholder -radio -EX -LX",
+    "technical_source": "",
+    "research_rule": true,
+    "premium": true,
+    "quick": true,
+    "watch_days": 90,
+    "min_net": 150,
+    "min_repeats": 2
+  },
+  {
+    "id": "quick-element-handbrake",
+    "model": "ELEMENT",
+    "years": [
+      2003,
+      2008
+    ],
+    "donors": [
+      {
+        "model": "ELEMENT",
+        "start": 2003,
+        "end": 2008
+      }
+    ],
+    "part": "Console trim \u00b7 Honda Element gray handbrake bezel",
+    "part_numbers": [
+      "Gray cup holder / handbrake bezel"
+    ],
+    "pricekey": "BEZEL",
+    "cost": 10.13,
+    "core": 0,
+    "estimate": 0,
+    "shipping": 13,
+    "minutes": 10,
+    "return_floor": 8,
+    "quote": false,
+    "tools": [
+      "Plastic trim pry tools",
+      "Small Torx and Phillips drivers",
+      "Phone camera",
+      "Fastener bag"
+    ],
+    "location": "Interior center dash or floor console area.",
+    "check": "Gray handbrake surround with cup holder; not a complete SC center console or a different color.",
+    "query": "2003 2008 Honda Element gray center console cup holder handbrake bezel OEM",
+    "technical_source": "",
+    "research_rule": true,
+    "premium": true,
+    "quick": true,
+    "watch_days": 60,
+    "min_net": 40,
+    "min_repeats": 2
+  },
+  {
+    "id": "quick-odyssey-sunroof",
+    "model": "ODYSSEY",
+    "years": [
+      2011,
+      2017
+    ],
+    "donors": [
+      {
+        "model": "ODYSSEY",
+        "start": 2011,
+        "end": 2017
+      }
+    ],
+    "part": "Overhead console \u00b7 Honda Odyssey sunroof",
+    "part_numbers": [
+      "With sunroof switch \u00b7 no side-opening substitute"
+    ],
+    "pricekey": "CONSOLE (ANY)",
+    "cost": 29.14,
+    "core": 0,
+    "estimate": 0,
+    "shipping": 13,
+    "minutes": 10,
+    "return_floor": 8,
+    "quote": false,
+    "tools": [
+      "Plastic trim pry tools",
+      "Small Torx and Phillips drivers",
+      "Phone camera",
+      "Fastener bag"
+    ],
+    "location": "Overhead at the front of the headliner.",
+    "check": "Match trim color, sunroof switch, connector and buttons. Rear entertainment/garage options can change shell or layout.",
+    "query": "2011 2017 Honda Odyssey overhead console sunroof switch OEM map light -switch-only",
+    "technical_source": "",
+    "research_rule": true,
+    "premium": true,
+    "quick": true,
+    "watch_days": 75,
+    "min_net": 40,
+    "min_repeats": 2
+  },
+  {
+    "id": "quick-nissan-d40-sunroof",
+    "model": "FRONTIER|XTERRA|PATHFINDER",
+    "years": [
+      2005,
+      2012
+    ],
+    "donors": [
+      {
+        "model": "FRONTIER",
+        "start": 2005,
+        "end": 2012
+      },
+      {
+        "model": "XTERRA",
+        "start": 2005,
+        "end": 2012
+      },
+      {
+        "model": "PATHFINDER",
+        "start": 2005,
+        "end": 2012
+      }
+    ],
+    "part": "Overhead console \u00b7 Nissan Frontier/Xterra/Pathfinder",
+    "part_numbers": [
+      "With sunroof control \u00b7 D40/N50 family"
+    ],
+    "pricekey": "CONSOLE (ANY)",
+    "cost": 29.14,
+    "core": 0,
+    "estimate": 0,
+    "shipping": 13,
+    "minutes": 10,
+    "return_floor": 8,
+    "quote": false,
+    "tools": [
+      "Plastic trim pry tools",
+      "Small Torx and Phillips drivers",
+      "Phone camera",
+      "Fastener bag"
+    ],
+    "location": "Overhead at the front of the headliner.",
+    "check": "Match sunroof control, connector, lens, color and parking sensor buttons. Do not pool standard tan non-sunroof trim.",
+    "query": "Nissan Frontier Xterra Pathfinder overhead console with sunroof used OEM 2005 2012 -switch-only",
+    "technical_source": "",
+    "research_rule": true,
+    "premium": true,
+    "quick": true,
+    "watch_days": 60,
+    "min_net": 40,
+    "min_repeats": 2
+  },
+  {
+    "id": "quick-ford-sd-display",
+    "model": "F250|F350",
+    "years": [
+      1999,
+      2004
+    ],
+    "donors": [
+      {
+        "model": "F250",
+        "start": 1999,
+        "end": 2004
+      },
+      {
+        "model": "F350",
+        "start": 1999,
+        "end": 2004
+      }
+    ],
+    "part": "Overhead console \u00b7 Ford Super Duty display",
+    "part_numbers": [
+      "F81B-25519C44-AJW"
+    ],
+    "pricekey": "CONSOLE (ANY)",
+    "cost": 29.14,
+    "core": 0,
+    "estimate": 0,
+    "shipping": 13,
+    "minutes": 10,
+    "return_floor": 8,
+    "quote": false,
+    "tools": [
+      "Plastic trim pry tools",
+      "Small Torx and Phillips drivers",
+      "Phone camera",
+      "Fastener bag"
+    ],
+    "location": "Overhead at the front of the headliner.",
+    "check": "Match full suffix and verify casing/display/plug. A bare rebuilt circuit board or the complete later console is not comparable.",
+    "query": "Ford F250 F350 F81B-25519C44-AJW overhead console compass display OEM used -rebuild -repair",
+    "technical_source": "",
+    "research_rule": true,
+    "premium": true,
+    "quick": true,
+    "watch_days": 60,
+    "min_net": 40,
+    "min_repeats": 2
+  },
+  {
+    "id": "quick-f150-filler-wood",
+    "model": "F150",
+    "years": [
+      2009,
+      2014
+    ],
+    "donors": [
+      {
+        "model": "F150",
+        "start": 2009,
+        "end": 2014
+      }
+    ],
+    "part": "Dash trim \u00b7 F-150 lower center woodgrain",
+    "part_numbers": [
+      "Lower center filler \u00b7 woodgrain"
+    ],
+    "pricekey": "BEZEL",
+    "cost": 10.13,
+    "core": 0,
+    "estimate": 0,
+    "shipping": 13,
+    "minutes": 12,
+    "return_floor": 8,
+    "quote": false,
+    "tools": [
+      "Plastic trim pry tools",
+      "Small Torx and Phillips drivers",
+      "Phone camera",
+      "Fastener bag"
+    ],
+    "location": "Interior center dash or floor console area.",
+    "check": "Match the single woodgrain filler and configuration for floor/column shifter. Not a trim bundle, plain black, or a whole console.",
+    "query": "Ford F150 2009 2014 front center lower dash console filler panel wood OEM",
+    "technical_source": "",
+    "research_rule": true,
+    "premium": true,
+    "quick": true,
+    "watch_days": 60,
+    "min_net": 40,
+    "min_repeats": 2
+  },
+  {
+    "id": "quick-350z-heat-switch",
+    "model": "350Z",
+    "years": [
+      2003,
+      2009
+    ],
+    "donors": [
+      {
+        "model": "350Z",
+        "start": 2003,
+        "end": 2009
+      }
+    ],
+    "part": "Interior switches \u00b7 Nissan 350Z heated seat pair",
+    "part_numbers": [
+      "Heated seat switch pair \u00b7 match both plugs"
+    ],
+    "pricekey": "SWITCH, MISC.",
+    "cost": 0,
+    "core": 0,
+    "estimate": 0,
+    "shipping": 13,
+    "minutes": 8,
+    "return_floor": 8,
+    "quote": true,
+    "tools": [
+      "Plastic trim pry tools",
+      "Small Torx and Phillips drivers",
+      "Phone camera",
+      "Fastener bag"
+    ],
+    "location": "Interior center dash or floor console area.",
+    "check": "Reel lead only. Check both actual switch numbers and plugs, and look for same-pair sold listings before pricing.",
+    "query": "Nissan 350Z 2003 2009 OEM heated seat switch set pair -harness -single",
+    "technical_source": "",
+    "research_rule": true,
+    "premium": true,
+    "quick": true,
+    "watch_days": 60,
+    "min_net": 40,
+    "min_repeats": 2
+  },
+  {
+    "id": "quick-lc100-upper-wood",
+    "model": "LANDCRUISER",
+    "years": [
+      2003,
+      2007
+    ],
+    "donors": [
+      {
+        "model": "LANDCRUISER",
+        "start": 2003,
+        "end": 2007
+      }
+    ],
+    "part": "Dash trim \u00b7 Land Cruiser 100 upper woodgrain",
+    "part_numbers": [
+      "Upper center woodgrain finish panel"
+    ],
+    "pricekey": "BEZEL",
+    "cost": 10.13,
+    "core": 0,
+    "estimate": 0,
+    "shipping": 13,
+    "minutes": 12,
+    "return_floor": 8,
+    "quote": false,
+    "tools": [
+      "Plastic trim pry tools",
+      "Small Torx and Phillips drivers",
+      "Phone camera",
+      "Fastener bag"
+    ],
+    "location": "Interior center dash or floor console area.",
+    "check": "Match woodgrain pattern, opening and intact tabs. Exclude wrap kits and other dash trim levels.",
+    "query": "2003 2007 Toyota Land Cruiser dashboard center upper finish wood trim panel OEM -kit -aftermarket",
+    "technical_source": "",
+    "research_rule": true,
+    "premium": true,
+    "quick": true,
+    "watch_days": 90,
+    "min_net": 40,
+    "min_repeats": 2
+  }
+]
