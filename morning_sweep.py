@@ -8,9 +8,11 @@ import argparse
 import concurrent.futures
 import datetime as dt
 import json
+from pathlib import Path
 
 import app
 import sweep
+import video_leads
 
 def main():
  parser=argparse.ArgumentParser()
@@ -18,7 +20,18 @@ def main():
  parser.add_argument('--city',choices=['all','twin_cities','memphis'],default='all')
  parser.add_argument('--age',type=int,default=45,choices=range(1,121),metavar='1..120')
  parser.add_argument('--budget',type=int,default=60,choices=range(4,241),metavar='4..240')
+ parser.add_argument('--video-input',type=Path,help='Add validated public video leads found this run from a local JSON array.')
+ parser.add_argument('--video-plan',action='store_true',help='Print rotating public-video searches without running yard scans.')
  args=parser.parse_args()
+ if args.video_plan:
+  print(json.dumps(video_leads.search_plan(app.now().date()),indent=2)); return
+ fresh=[]
+ if args.video_input:
+  try:
+   with args.video_input.open(encoding='utf-8') as f: raw=f.read(300001)
+   if len(raw)>300000: raise ValueError('Video input is oversized')
+   fresh=video_leads.validate(json.loads(raw),{c[0] for c in sweep.CATEGORIES})
+  except (OSError,TypeError,KeyError,ValueError) as e: parser.error(f'invalid video input: {e}')
  yards=list(app.LEGACY_YARDS)+list(app.MEMPHIS_YARDS) if args.city=='all' else app.TRIP_CITIES[args.city]['yards']
  state=app.STATE
  vehicles=[v for v in state['vehicles'] if v['yard'] in yards]
@@ -55,13 +68,10 @@ def main():
   try: market=sweep.feed(app.fetch(app.SWEEP_FEED,robots=False),app.now().date())
   except Exception as e: errors['sweep evidence']=str(e)[:170]
  def match(v,r): return bool(app.premium.model_match(v,r)) if r.get('premium') else app.match(v,r)
+ market=app.with_video_seeds(market)
+ if fresh: market={**market,'video_leads':fresh+market['video_leads']}
  counts,exact,discovery=sweep.rollup(vehicles,app.RULES,state['comps'],state['status'],market,app.now().date(),args.age,match)
- budget=args.budget
- # A short rotation gives discovery most slots, even with many existing matches.
- take_exact=min(len(exact),max(1,round(budget*.4)))
- take_discovery=min(len(discovery),budget-take_exact)
- take_exact=min(len(exact),budget-take_discovery)
- jobs=exact[:take_exact]+discovery[:take_discovery]
+ jobs=video_leads.budget_jobs(exact,discovery,args.budget)
  for row in jobs: row['sold_url']=sweep.sold_url(row['query'])
  normalized_prices={}
  for y in yards:
@@ -74,7 +84,7 @@ def main():
    mapped={names.get(k,k):v for k,v in prices[y].items() if names.get(k,k) in sweep.LABELS}
    if mapped: normalized_prices[y]=mapped
  print(json.dumps({'as_of':app.now().isoformat(),'live_yards':live_yards,'scan_errors':errors,
-  'coverage':counts,'prices':prices,'yard_prices':normalized_prices,'budgeted_queries':len(jobs),'jobs':jobs},indent=2))
+  'coverage':counts,'prices':prices,'yard_prices':normalized_prices,'budgeted_queries':len(jobs),'queued_by_lane':{k:sum(j['kind']==k for j in jobs) for k in ('video','exact','category')},'jobs':jobs},indent=2))
 
 if __name__=='__main__':
  main()

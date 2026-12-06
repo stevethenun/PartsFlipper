@@ -403,6 +403,11 @@ COMP_TTL=600
 DAILY_COMP_FEED='https://raw.githubusercontent.com/stevethenun/PartsFlipper/sold-data/daily_sold_comps.csv'
 SWEEP_FEED='https://raw.githubusercontent.com/stevethenun/PartsFlipper/sold-data/sweep_market.json'
 SWEEP_CREATOR_LEADS=load(ROOT/'sweep_creators.json')
+VIDEO_SEEDS=sweep.video_leads.validate(load(ROOT/'video_leads_seed.json'),{c[0] for c in sweep.CATEGORIES})
+
+def with_video_seeds(market):
+ return {**market,'video_leads':VIDEO_SEEDS+market.get('video_leads',[])}
+
 STATE.setdefault('sweep_market',sweep.feed((ROOT/'sweep_market_seed.json').read_text(encoding='utf-8'),now().date()))
 
 STATE.setdefault('comp_refresh',{'attempt':'','success':'','state':'Not checked','rows':0})
@@ -678,13 +683,13 @@ def view(state=None):
 
 def sweep_view(state, findings_only=False):
  s=region_settings(state['settings'])
- market=state.get('sweep_market',{})
+ market=with_video_seeds(state.get('sweep_market',{}))
  selected=set(s['selected_yards'])
  rows=[v for v in state['vehicles'] if v['yard'] in selected]
  def matcher(v,r): return bool(premium.model_match(v,r)) if r.get('premium') else match(v,r)
  day=now().date()
  counts,exact,discovery=({},[],[]) if findings_only else sweep.rollup(rows,RULES,state['comps'],state['status'],market,day,s['max_age'],matcher)
- jobs=exact[:72]+discovery[:108]
+ jobs=[j for j in discovery if j['kind']=='video'][:36]+exact[:72]+[j for j in discovery if j['kind']=='category'][:108]
  for j in jobs: j['sold_url']=sweep.sold_url(j['query'])
  findings=[]
  for r in market.get('discoveries',[]):

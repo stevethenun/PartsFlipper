@@ -72,3 +72,25 @@ It shows inventory snapshot timestamps separately from the morning research date
 and the app's sold-file check. Retained or stale inventory cannot qualify for
 route exports. **Scan this city** is an owner-only, rate-limited inventory and
 catalog check; it doesn't start a new eBay research run or enable monitoring.
+
+### Video research lane
+
+The morning research task finds and reviews public YouTube, Shorts and indexed
+social clips. It records only a verifiable **donor make/model + part** lead,
+the public source, optional observed OEM label and an option/fitment check.
+Video revenue, onscreen prices and creator estimates are not sold comps.
+
+The queue matches leads against in-window yard inventory, merges repeat source
+mentions, rotates checked queries, and reserves approximately one quarter of a
+full research batch for matched video leads when there are enough candidates.
+The app shows them under **Yard Sweep → Video leads**. Only independently
+verified, compatible item-level sold listings belong in the pricing feeds.
+Use `--video-input` with a local JSON array for newly found public clips, and
+persist the validated rows in the sold-data feed's optional `video_leads` array
+so they remain available when the donor shows up. Seed rows in
+`video_leads_seed.json` illustrate the format. No inventory VINs belong in the
+public evidence branch.
+Use `--video-plan` for the rotating search suggestions and retain
+`video_checks` rows (`url`, `checked`, `status`) to avoid repeating unrelated or
+inaccessible clips. Valid results are `extracted`, `no_part_detail` and
+`source_limited`. These are coverage records, not sales data.

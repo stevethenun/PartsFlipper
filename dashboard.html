@@ -27,7 +27,7 @@ function exportSweep(){
  if(!sweepData)return;
  downloadCSV('inventory-first-research.csv',sweepData.jobs.map(j=>({
   type:j.kind,label:j.label,query:j.query,sold_search:j.sold_url,donor_count:j.count,yards:j.yards.join('; '),
-  newest_donor:j.freshest,last_checked:j.last_check,result:j.result,matching_example_vins:j.examples.map(e=>e.vin).join('; '),verify:j.verify
+  newest_donor:j.freshest,last_checked:j.last_check,result:j.result,video_sources:(j.sources||[]).map(s=>s.url).join('; '),matching_example_vins:j.examples.map(e=>e.vin).join('; '),verify:j.verify
  })));
 }
 function sweepFilter(value){sweepKind=value;draw();}
@@ -50,6 +50,7 @@ function yardSweep(){
  return `<div class="panel"><div class="eyebrow">Inventory first · evidence second</div><h2>Yard sweep</h2>
   <p>Start with every in-window VIN in your selected snapshot. Group matching years and models so the same query can cover multiple donors. Start with known part numbers, then look for overlooked components across ${c.category_count} categories.</p>
   <div class="grid">${kpi('Donor VINs',c.donors,'Selected yard snapshots')}${kpi('Year / model groups',c.families,'Duplicate searches merged')}${kpi('Known-part searches',c.exact_searches,'Existing watch rules')}${kpi('Discovery searches',c.category_searches,'Research queue, not sales checked')}</div>
+  <p><strong>${c.video_searches||0} video-led searches</strong> from ${c.video_sources||0} tracked public clips${c.video_reviewed?' · '+c.video_reviewed+' clip reviews logged':''}. Only leads with a matching donor in this yard snapshot enter the queue; their prices must be verified separately.</p>
   <p class="muted">Morning research checked ${d.market_checked?esc(d.market_checked):'not yet'} · ${d.completed_jobs} recorded search outcomes across recent runs. ${Object.entries(d.scanned_yards).map(([y,n])=>esc(y)+': '+n+' VINs').join(' · ')}</p>
   <p class="muted">Public sold examples are a sample, not total market volume or sell-through. Don’t put single sales or unknown Best Offers in the buy column. Use ${link('https://www.ebay.com/sh/research','eBay Product Research')} for a deeper seller-side check.</p>
   <button data-sweep-refresh type="button" ${sweepLoading?'disabled':''}>Refresh view</button> <button type="button" onclick="exportSweep()">Export this queue CSV</button>
@@ -57,8 +58,9 @@ function yardSweep(){
  <div class="panel"><h3>New exact-part discoveries · ${d.findings.length}</h3><p class="muted">Matching VINs appear against your selected yard snapshot. Market finds still need a label and condition check. No assumed local prices.</p>${findings||'<p>No independently verified discoveries have landed yet.</p>'}</div>
  <div class="panel"><h3>Public video ideas</h3><p class="muted">Clips expand the search list; they don’t set the buy price.</p>${d.creators.map(v=>`<p><b>${esc(v.name)}</b> · ${link(v.url,v.title)}<br><small>${esc(v.leads)}</small></p>`).join('')}</div>
  <div class="panel"><h3>Research queue · ${jobs.length} shown</h3><p class="muted">This rotating slice is prioritized by freshness, evidence, and time since last checked. More searches exist than we can verify in one pass.</p>
- <div class="row"><button onclick="sweepFilter('all')" aria-pressed="${sweepKind==='all'}">All</button><button onclick="sweepFilter('exact')" aria-pressed="${sweepKind==='exact'}">Known parts</button><button onclick="sweepFilter('category')" aria-pressed="${sweepKind==='category'}">Discover parts</button></div>
+ <div class="row"><button onclick="sweepFilter('all')" aria-pressed="${sweepKind==='all'}">All</button><button onclick="sweepFilter('exact')" aria-pressed="${sweepKind==='exact'}">Known parts</button><button onclick="sweepFilter('category')" aria-pressed="${sweepKind==='category'}">Discover parts</button> <button onclick="sweepFilter('video')" aria-pressed="${sweepKind==='video'}">Video leads</button></div>
  ${jobs.slice(0,Math.min(limit,60)).map(j=>`<article class="premium-card"><h3>${esc(j.label)}</h3><p>${esc(j.verify)}</p><small>${j.count} donor${j.count===1?'':'s'} · ${esc(j.yards.join(', '))} · Newest ${esc(j.freshest)}${j.last_check?' · Last researched '+esc(j.last_check)+' ('+esc(j.result.replaceAll('_',' '))+')':''}</small>
+ ${j.sources?.length?`<p>${tag('Research only · video lead')} ${j.sources.map(s=>link(s.url,s.creator+' · '+s.title)).join(' · ')}</p>`:''}
  <p>${link(j.sold_url,'Search eBay sold')}${j.examples.length?' · '+donorLink({...j.examples[0],rule_id:j.rule_id}):''}</p></article>`).join('')||'<p>No matching jobs in this slice yet.</p>'}
  </div>`;
 }

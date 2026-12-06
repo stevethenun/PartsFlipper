@@ -7,6 +7,7 @@ import re
 from urllib.parse import urlencode, urlsplit
 
 import premium
+import video_leads
 
 # Separate query buckets stop a common cheap part from burying rare variants.
 CATEGORIES=(
@@ -83,6 +84,8 @@ def feed(text_json,today):
  if updated>today: raise ValueError('Future sweep date')
  discoveries=incoming.get('discoveries',[])
  history=incoming.get('checked_jobs',[])
+ video_hints=video_leads.validate(incoming.get('video_leads',[]),{c[0] for c in CATEGORIES})
+ video_checks=video_leads.checks(incoming.get('video_checks',[]),today,iso)
  videos=incoming.get('creator_sources',[])
  if not isinstance(videos,list) or len(videos)>80: raise ValueError('Invalid creator-source list')
  valid_videos=[]
@@ -151,7 +154,7 @@ def feed(text_json,today):
   if (today-day).days<=180 and (name not in checked or day.isoformat()>=checked[name]['date']):
    checked[name]={'date':day.isoformat(),'result':status}
  return {'version':1,'checked':updated.isoformat(),'discoveries':valid,'checked_jobs':checked,
-  'scanned_yards':{text(k,50):int(number(v,0,100000)) for k,v in scans.items()},'yard_prices':safe_prices,'creator_sources':valid_videos}
+  'scanned_yards':{text(k,50):int(number(v,0,100000)) for k,v in scans.items()},'yard_prices':safe_prices,'creator_sources':valid_videos,'video_leads':video_hints,'video_checks':video_checks}
 
 def job_id(kind,*words):
  return kind+'-'+hashlib.sha256('|'.join(map(str,words)).encode()).hexdigest()[:18]
@@ -236,6 +239,26 @@ def rollup(vehicles,rules,comps,status,market,today,max_age,matcher):
   upside=max(0,(prices[(len(prices)-1)//4]*.7-r['shipping']-r['cost']) if prices else 0)
   jobs.append(dict(id=ident,kind='exact',label=r['part'],query=query,rule_id=rid,verify=r['check'],ordering_upside=upside,
     last_evidence=last_by_rule.get(rid,''),last_check=prior.get('date',''),result=prior.get('result',''),**add_meta(rows)))
+ # One query per model/part/label range, even when multiple creators mention it.
+ hinted={}
+ for h in market.get('video_leads',[]):
+  key=(norm(h['make']),norm(h['model']),h['year_start'],h['year_end'],h['category'],norm(h['part_number'] or h['part']))
+  if key not in hinted: hinted[key]=[h,{}]
+  hinted[key][1][h['url']]={'url':h['url'],'title':h['title'],'creator':h['creator']}
+ for (make,model,start,end,group,part_key),(h,sources) in hinted.items():
+  candidate={**h,'make':make,'model':model,'year_start':start or 1981,'year_end':end or 2099}
+  rows=[v for (mk,mdl,yr),bucket in buckets.items() if matches_family((mk,mdl),yr,candidate) for v in bucket]
+  if not rows: continue
+  ident=job_id('video',make,model,start,end,group,part_key); prior=old.get(ident,{})
+  year=str(start) if start==end and start else ''
+  if start and end and start!=end: year=str(max(rows,key=lambda v:v['added'])['year'])
+  query=' '.join(x for x in (h['part_number'],year,make,model,norm(h['part']) if not h['part_number'] else '', 'OEM used') if x)
+  jobs.append(dict(id=ident,kind='video',label=make+' '+model+' · '+h['part'],query=query,verify=h['verify'],
+    sources=list(sources.values())[:5],part_number=h['part_number'],last_evidence='',last_check=prior.get('date',''),
+    result=prior.get('result',''),**add_meta(rows)))
+ counts['video_searches']=sum(j['kind']=='video' for j in jobs)
+ counts['video_sources']=len({h['url'] for h in market.get('video_leads',[])})
+ counts['video_reviewed']=len(market.get('video_checks',[]))
  counts['exact_searches']=len(exact)
  counts['category_searches']=counts['families']*len(CATEGORIES)
  def rank(j):
@@ -246,12 +269,14 @@ def rollup(vehicles,rules,comps,status,market,today,max_age,matcher):
   return (bool(j['last_check'] and days<3),-(5 if recent_hit else 0)-min(j.get('ordering_upside',0),270)/12+fresh*.6-min(j['count'],12)*.3-min(days,120)*.04-shuffle*6)
  # Both lanes are separately ordered. The morning runner reserves research slots for each.
  exact_rows=sorted((j for j in jobs if j['kind']=='exact'),key=rank)
- category_rows=sorted((j for j in jobs if j['kind']=='category'),key=rank)
+ category_rows=sorted((j for j in jobs if j['kind']!='exact'),key=lambda j:(j['kind']!='video',rank(j),not bool(j.get('part_number'))))
  return counts,exact_rows,category_rows
 
 def matches_discovery(v,r):
- f=vehicle_family(v)
- if not f or not r['year_start']<=v['year']<=r['year_end']: return False
+ return matches_family(vehicle_family(v),v['year'],r)
+
+def matches_family(f,year,r):
+ if not f or not r['year_start']<=year<=r['year_end']: return False
  make,model=f
  if make and make!=r['make']: return False
  # Require a whole model family, not a substring (RX vs a different RX model).

@@ -1,0 +1,127 @@
+[
+  {
+    "creator": "Net Profit Reselling",
+    "title": "4Runner, Armada and Sidekick yard trip",
+    "url": "https://www.youtube.com/watch?v=9is69qSuEZM",
+    "make": "Toyota",
+    "model": "4Runner",
+    "part": "ABS actuator",
+    "category": "brakes",
+    "verify": "Separate conventional and integrated brake assemblies. Match engine, drivetrain and the exact label; never price an assembly from a partial unit."
+  },
+  {
+    "creator": "Net Profit Reselling",
+    "title": "4Runner, Armada and Sidekick yard trip",
+    "url": "https://www.youtube.com/watch?v=9is69qSuEZM",
+    "make": "Toyota",
+    "model": "4Runner",
+    "part": "Interior fuse box / junction block",
+    "category": "modules",
+    "verify": "Compare connector layout, suffix and whether a matching integration module is included."
+  },
+  {
+    "creator": "Net Profit Reselling",
+    "title": "4Runner, Armada and Sidekick yard trip",
+    "url": "https://www.youtube.com/watch?v=9is69qSuEZM",
+    "make": "Toyota",
+    "model": "4Runner",
+    "part": "Headrest set",
+    "category": "seating",
+    "verify": "Match row, material, color and quantity. Compare sets with sets, and avoid restraint-system parts."
+  },
+  {
+    "creator": "Net Profit Reselling",
+    "title": "4Runner, Armada and Sidekick yard trip",
+    "url": "https://www.youtube.com/watch?v=9is69qSuEZM",
+    "make": "Toyota",
+    "model": "4Runner",
+    "part": "Side mirror",
+    "category": "mirrors",
+    "verify": "Compare side, plugs, folding/heating, glass and paint. Do not pool option packages."
+  },
+  {
+    "creator": "Net Profit Reselling",
+    "title": "4Runner, Armada and Sidekick yard trip",
+    "url": "https://www.youtube.com/watch?v=9is69qSuEZM",
+    "make": "Nissan",
+    "model": "Armada",
+    "part": "Ceiling overhead console",
+    "category": "overhead",
+    "verify": "Separate short map lights, sunroof/garage buttons and rear entertainment controls. Match color, shape and plugs."
+  },
+  {
+    "creator": "Net Profit Reselling",
+    "title": "4Runner, Armada and Sidekick yard trip",
+    "url": "https://www.youtube.com/watch?v=9is69qSuEZM",
+    "make": "Suzuki",
+    "model": "Sidekick",
+    "part": "Speedometer / instrument cluster",
+    "category": "instrument",
+    "verify": "Separate manual vs automatic, engine and trim; disclose mileage and check lens, connector and exact label."
+  },
+  {
+    "creator": "Net Profit Reselling",
+    "title": "4Runner, Armada and Sidekick yard trip",
+    "url": "https://www.youtube.com/watch?v=9is69qSuEZM",
+    "make": "Suzuki",
+    "model": "Sidekick",
+    "part": "Power window switch",
+    "category": "switches",
+    "verify": "Compare door count, side, connector and complete panel vs switch alone."
+  },
+  {
+    "creator": "Net Profit Reselling",
+    "title": "$400+ in this Infiniti G35",
+    "url": "https://www.facebook.com/reel/1523909006431142",
+    "make": "Infiniti",
+    "model": "G35",
+    "part": "Manual body control module",
+    "category": "modules",
+    "verify": "In the reel: 10023276 / 97102039. The matching public listing was ended, not independently confirmed sold. Check coupe versus sedan, manual build and exact OEM/connector label; exclude immobilizer bundles and wrong variants.",
+    "year_start": 2005,
+    "year_end": 2007,
+    "part_number": "284B1CF90A"
+  },
+  {
+    "creator": "Hustle With Hector",
+    "title": "2004–2009 Toyota Prius ABS module junkyard video",
+    "url": "https://www.youtube.com/watch?v=d8PMh7fLS3E",
+    "make": "Toyota",
+    "model": "Prius",
+    "part": "ABS actuator",
+    "category": "brakes",
+    "verify": "Check the exact label and match complete non-recalled, tested equivalent assemblies only. The clip is a lead, not resale evidence.",
+    "year_start": 2004,
+    "year_end": 2009
+  },
+  {
+    "creator": "Net Profit Reselling",
+    "title": "Toyota Sequoia junkyard sourcing",
+    "url": "https://www.youtube.com/watch?v=jctj-Xis_lE",
+    "make": "Toyota",
+    "model": "Sequoia",
+    "part": "Sun visor",
+    "category": "trim",
+    "verify": "Exact side, color, mounting points and lighted mirror option; compare one visor versus a matching pair."
+  },
+  {
+    "creator": "Net Profit Reselling",
+    "title": "Toyota Sequoia junkyard sourcing",
+    "url": "https://www.youtube.com/watch?v=jctj-Xis_lE",
+    "make": "Toyota",
+    "model": "Sequoia",
+    "part": "Side mirror",
+    "category": "mirrors",
+    "verify": "Match side, plugs and heating or power-fold options. Verify complete assembly."
+  },
+  {
+    "creator": "Net Profit Reselling",
+    "title": "Toyota Sequoia junkyard sourcing",
+    "url": "https://www.youtube.com/watch?v=jctj-Xis_lE",
+    "make": "Toyota",
+    "model": "Sequoia",
+    "part": "Interior bezel trim",
+    "category": "trim",
+    "verify": "Compare trim color, tabs and which switches are included."
+  }
+]
