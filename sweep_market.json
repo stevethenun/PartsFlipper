@@ -1,9 +1,9 @@
 {
   "version": 1,
-  "checked": "2026-12-06",
+  "checked": "2026-12-07",
   "scanned_yards": {
-    "East Bethel": 220,
-    "Rosemount": 242,
+    "East Bethel": 209,
+    "Rosemount": 239,
     "Pick Your Part Memphis": 1033,
     "Pull-A-Part Memphis": 1256
   },
@@ -142,6 +142,16 @@
     {
       "id": "family-00600df39d1d393daf",
       "date": "2026-12-06",
+      "result": "sold_evidence"
+    },
+    {
+      "id": "exact-4a5020892fc917acf8",
+      "date": "2026-12-07",
+      "result": "sold_evidence"
+    },
+    {
+      "id": "exact-8f827323edba3f56d5",
+      "date": "2026-12-07",
       "result": "sold_evidence"
     }
   ],
