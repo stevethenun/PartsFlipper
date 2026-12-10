@@ -172,6 +172,7 @@ function simplePart(o,trip){
   ${o.part_numbers?.length?`<p>OEM: ${esc(o.part_numbers.join(', '))}</p>`:''}
   ${o.location?`<p>${esc(o.location)}</p>`:''}${o.check?`<p>${esc(o.check)}</p>`:''}
   ${o.tools?.length?`<p>Tools: ${esc(o.tools.join(', '))}</p>`:''}
+  ${o.catalog_price?`<p>Yard price reference: ${link(o.catalog_price.url,'Price catalog')} · Checked ${esc(o.catalog_price.date)}. Confirm at checkout.</p>`:''}
   <p>${c?`Sale date: ${esc(c.sold_date)}${c.status==='displayed'?' · Displayed sale price':''}`:'No recent sold price on file.'} ${c?.url?link(c.url,'Open this sold listing')+' · ':''}${link(o.sold_url,'See eBay sold listings')}</p>
  </details>
  ${trip&&/^[A-HJ-NPR-Z0-9]{17}$/.test(o.vin)?`<details class="noprint"><summary>Mark checked</summary>
@@ -181,22 +182,42 @@ function simplePart(o,trip){
 function activePlan(){return D.plan.alternatives[planIdx]||D.plan.best}
 function day(){
  const p=activePlan();
- const stamp=D.last_scan?new Date(D.last_scan).toLocaleString():null;
+ const recent=(D.trip_readiness?.yards||[]).map(y=>y.last_success).filter(Boolean).sort().at(-1);
+ const stamp=recent?new Date(recent).toLocaleString():null;
  return `<div class="panel trip-head"><div class="row spread"><div><h2>Daily trip</h2><p class="muted">${esc(D.plan.date)} · ${p?.parts||0} parts to check</p></div>${p?link(p.url,'Open route in Maps'):''}</div>
  <p class="pull-meta">Potential profit is recent sold price minus part cost, before fees, taxes, shipping or travel.</p>
  ${stale().length?`<p class="warn">Inventory needs checking: ${esc(stale().join(', '))}.</p>`:''}
  ${p?`<details class="trip-extra noprint"><summary>Route options and downloads</summary>
  <label class="field">Route<select id="routeChoice">${D.plan.alternatives.map((a,i)=>`<option value="${i}" ${a===p?'selected':''}>${i===0?'Recommended · ':''}${esc(a.order.join(' → '))}</option>`).join('')}</select></label>
  <p>Leave ${esc(p.depart)} · estimated return ${esc(p.return)}</p><button onclick="exportPlan('html')">Offline trip pack</button> <button onclick="exportPlan('csv')">Tasks CSV</button> <button onclick="window.print()">Print / PDF</button></details>`:''}
- ${stamp?`<small class="pull-meta">Last inventory check: ${esc(stamp)}</small>`:''}
+ ${stamp?`<small class="pull-meta">Latest successful inventory check for this city: ${esc(stamp)}</small>`:''}
  </div>
  ${p?p.stops.map(t=>`<div class="panel"><div class="yardhead"><div><h2>${esc(t.yard)}</h2>
  <small>${esc(t.arrive)}–${esc(t.depart)} · ${esc(t.address)} · ${link(D.sources[t.yard],'Yard inventory')}</small></div></div>
  ${t.parts.map(o=>simplePart(o,true)).join('')}</div>`).join('')+`<div class="panel"><details><summary>Tool packing list</summary><div class="tools">
  ${p.tools.map(t=>`<label class="check"><input type="checkbox" data-tool="${esc(t)}" ${packed[t]?'checked':''}>${esc(t)}</label>`).join('')}</div></details></div>`:
- `<div class="panel"><h3>${D.settings.selected_yards.length?'No unchecked parts on a verified route':'Pick your yards to start'}</h3>
- <p class="muted">${D.settings.selected_yards.length?'Today’s picks must fit your budget, yard hours, and pricing checks.':'Choose your trip city and verify your yard settings.'}</p>
- <button onclick="go('Local yards')">Yard settings</button></div>`}`;
+ tripEmpty()}`;
+}
+function tripEmpty(){
+ const r=D.trip_readiness||{}, yards=r.yards||[];
+ const messages={
+  inventory:['No current yard inventory','Check the inventory before making the drive.'],
+  route_settings:['Parts found, but the route isn’t set',yards.some(y=>y.fresh&&!y.verified)?'The parts below match recent sales. Verify drive times, one-way miles, and yard hours to build a route.':'The matching yards are outside your driving radius. Check Yard settings to see the distance.'],
+  trip_limits:['Parts found, but they don’t fit this trip','Check the trip budget, departure time, and latest return time.'],
+  missing_prices:['Matching parts need a yard price','Recent sales were found, but the app doesn’t have a local price for some matches.'],
+  profit_rules:['No parts cleared your trip thresholds','The newest sold prices are shown below when available. A price gap isn’t profit after fees and shipping.'],
+  no_sold_matches:['No recent sold matches on this trip','Inventory is available, but no unchecked matches had usable recent sale evidence.']
+ };
+ const [title,tip]=messages[r.reason]||['No route yet','Check your yard settings.'];
+ const rows=new Map(D.opportunities.map(o=>[o.id,o]));
+ const leads=(r.leads||[]).map(id=>rows.get(id)).filter(Boolean);
+ const yardLine=y=>`${esc(y.yard)}: ${y.fresh?`${y.count} vehicles listed`:'inventory not current'}${!y.verified?' · route settings unconfirmed':y.outside_radius?' · outside driving radius':''}`;
+ return `<div class="panel"><h3>${title}</h3><p class="muted">${tip}</p>
+ ${yards.map(y=>`<div class="pull-meta">${yardLine(y)}</div>`).join('')}
+ ${r.reason==='route_settings'||r.reason==='missing_prices'?'<p><button onclick="go(\'Local yards\')">Yard settings</button></p>':r.reason==='trip_limits'?'<p><button onclick="go(\'Settings\')">Trip settings</button></p>':''}</div>
+ ${leads.length?`<div class="panel"><h3>Parts to check</h3><p class="pull-meta">Not a trip recommendation. Confirm the part is still there before driving.</p>
+ ${leads.map(o=>`<div class="pull-meta">${esc(o.yard)} ${D.catalog[o.yard]?.address?' · '+link('https://www.google.com/maps/dir/?api=1&origin='+enc(D.settings.origin)+'&destination='+enc(D.catalog[o.yard].address)+'&travelmode=driving','Directions'):''}</div>${simplePart(o,true)}`).join('')}</div>`:''}`;
+
 }
 function checked(){
  const rows=[...(D.yard_checks||[])].sort((a,b)=>b.checked_at.localeCompare(a.checked_at));

@@ -227,6 +227,8 @@ def choose_city(current,city):
 def yard_option(s,y):
  legacy=y in LEGACY_YARDS; east=y=='East Bethel'
  base={'out':s['out_east'] if east else s['out_rose'] if legacy else 45,'back':s['back_east'] if east else s['back_rose'] if legacy else 45,'open':s['open'],'last_entry':s['last_entry'],'close':s['close'],'admission':s['admission'] if legacy else 0,'miles':None,'prices':{},'verified':legacy}
+ # Published Pull-A-Part hours/admission are not proof of the user's drive time.
+ if y=='Pull-A-Part Memphis': base.update(open='08:00',last_entry='16:30',close='16:30',admission=2)
  return {**base,**s.get('yard_options',{}).get(y,{})}
 
 def update_region(s,p):
@@ -717,6 +719,40 @@ def plan(s,ops):
  results.sort(key=lambda x:x['adjusted'],reverse=True)
  return {'best':results[0] if results else None,'alternatives':results[:12],'method':'Greedy risk-adjusted selection, up to three yards; user-entered travel times, no live traffic or physical yard map.','date':s['trip_date'] or now().date().isoformat()}
 
+def trip_readiness(s,ops,status,route):
+ """Explain why a zero-route day did not route, and keep sourced leads visible."""
+ yard_rows=[]
+ for yard in s['selected_yards']:
+  if yard not in YARDS: continue
+  flags=status.get(yard,{})
+  opt=yard_option(s,yard)
+  yard_rows.append({'yard':yard,'count':flags.get('count',0),'last_success':flags.get('last_success',''),
+                    'fresh':premium.timely(flags,now()),'verified':bool(opt['verified']),
+                    'outside_radius':opt['miles'] is not None and opt['miles']>s['radius']})
+ if route['best']:
+  return {'yards':yard_rows,'reason':'ready','leads':[]}
+ active=[o for o in ops if not o['yard_checked'] and o['picked'] not in ('purchased','skip')
+         and not o['research_snapshot'] and not o['local_only'] and o['recent_sale']]
+ matches=[o for o in active if o['eligible']]
+ price_check=[o for o in active if not o['price_known']]
+ if not any(y['fresh'] for y in yard_rows): reason='inventory'
+ elif matches and not any(y['verified'] and not y['outside_radius'] and
+                          any(o['yard']==y['yard'] for o in matches) for y in yard_rows):
+  reason='route_settings'
+ elif matches: reason='trip_limits'
+ elif price_check: reason='missing_prices'
+ elif active: reason='profit_rules'
+ else: reason='no_sold_matches'
+ # Keep this list short; these are not itinerary stops or confirmed installed parts.
+ priced=matches or [o for o in active if o['price_known'] and o['recent_sale']['price']>o['cost']]
+ leads=[]; seen=set()
+ for o in sorted(priced,key=lambda o:(o.get('priority',False),o['profit'],str(o['row']).isdigit(),-o['age']),reverse=True):
+  key=(o['yard'],o['rule_id'])
+  if key in seen: continue
+  seen.add(key); leads.append(o['id'])
+  if len(leads)==3: break
+ return {'yards':yard_rows,'reason':reason,'leads':leads,'eligible_count':len(matches)}
+
 def day_market(s,state,ops,route,status):
  market=sweep_view(state,findings_only=True)
  ready=[o for o in ops if o['eligible']]
@@ -746,7 +782,7 @@ def view(state=None):
   s=region_settings(state['settings']); selected=set(s['selected_yards']); vehicles=[v for v in state['vehicles'] if v['yard'] in selected]; ops=opportunities(s,{**state,'vehicles':vehicles}); p=plan(s,ops)
   status={y:state['status'].get(y,{'state':'Awaiting first scan','count':0,'last_success':''}) for y in s['selected_yards'] if y in YARDS}
   catalog={y:{**v,'options':yard_option(s,y)} for y,v in YARDS.items() if y in selected}
-  return {'yard_checks':list(state.get('yard_checks',{}).values()),'day_market':day_market(s,state,ops,p,status),'comp_refresh':{**state.get('comp_refresh',{}),'configured':bool(DAILY_COMP_FEED or STATE['settings']['comps_feed'] or (DATA/'sold_comps.csv').exists()),'running':COMP_LOCK.locked()},'trip_cities':TRIP_CITIES,'settings':s,'vehicles':vehicles,'opportunities':ops,'premium_watchlist':premium_watchlist(s,state,dt.date.fromisoformat(s['trip_date']) if s['trip_date'] else now().date()),'plan':p,'status':status,'catalog':catalog,'local_price_catalogs':{y:{'url':MEMPHIS_CATALOGS[y]['url'],'date':state.get('memphis_price_catalogs',{}).get(y,{}).get('date',MEMPHIS_CATALOGS[y]['date']),'mapped_rules':len(MEMPHIS_CATALOGS[y]['map'])} for y in selected if y in MEMPHIS_CATALOGS},'states':STATE_NAMES,'pricekeys':sorted({r['pricekey'] for r in RULES}),'pricing_status':state['pricing_status'] if selected&set(LEGACY_YARDS) else 'Memphis: published catalog references with core included when mapped. Unmatched parts require local prices. Check official checkout fees.','log':state['log'][:30],'running':RUNNING,'last_scan':state['scan_at'],'comps':state['comps'],'rules':RULES,'ledger':state['ledger'],'today':now().date().isoformat(),'sources':{**{k:v['url'] for k,v in catalog.items()},'directory':DIRECTORY+'/locations','official_inventory':'https://upullrparts.com/inventory/' if selected&set(LEGACY_YARDS) else '', 'pricing':PRICE_URL if selected&set(LEGACY_YARDS) else ''}}
+  return {'yard_checks':list(state.get('yard_checks',{}).values()),'trip_readiness':trip_readiness(s,ops,status,p),'day_market':day_market(s,state,ops,p,status),'comp_refresh':{**state.get('comp_refresh',{}),'configured':bool(DAILY_COMP_FEED or STATE['settings']['comps_feed'] or (DATA/'sold_comps.csv').exists()),'running':COMP_LOCK.locked()},'trip_cities':TRIP_CITIES,'settings':s,'vehicles':vehicles,'opportunities':ops,'premium_watchlist':premium_watchlist(s,state,dt.date.fromisoformat(s['trip_date']) if s['trip_date'] else now().date()),'plan':p,'status':status,'catalog':catalog,'local_price_catalogs':{y:{'url':MEMPHIS_CATALOGS[y]['url'],'date':state.get('memphis_price_catalogs',{}).get(y,{}).get('date',MEMPHIS_CATALOGS[y]['date']),'mapped_rules':len(MEMPHIS_CATALOGS[y]['map'])} for y in selected if y in MEMPHIS_CATALOGS},'states':STATE_NAMES,'pricekeys':sorted({r['pricekey'] for r in RULES}),'pricing_status':state['pricing_status'] if selected&set(LEGACY_YARDS) else 'Memphis: published catalog references with core included when mapped. Unmatched parts require local prices. Check official checkout fees.','log':state['log'][:30],'running':RUNNING,'last_scan':state['scan_at'],'comps':state['comps'],'rules':RULES,'ledger':state['ledger'],'today':now().date().isoformat(),'sources':{**{k:v['url'] for k,v in catalog.items()},'directory':DIRECTORY+'/locations','official_inventory':'https://upullrparts.com/inventory/' if selected&set(LEGACY_YARDS) else '', 'pricing':PRICE_URL if selected&set(LEGACY_YARDS) else ''}}
 
 def sweep_view(state, findings_only=False):
  s=region_settings(state['settings'])
