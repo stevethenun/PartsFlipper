@@ -48,7 +48,7 @@ def merged_state(user):
  def key(r): return (r['rule_id'],r['url'].split('?')[0].rstrip('/')) if r['url'] else (r['rule_id'],r['sold_date'],r['price'],r['notes'])
  comps={key(r):r for r in shared['comps']}
  comps.update({key(r):r for r in profile['comps']})
- return {**shared,'settings':settings,'picks':profile['picks'],'ledger':profile['ledger'],'comps':list(comps.values()),'log':[]}
+ return {**shared,'settings':settings,'picks':profile['picks'],'yard_checks':profile.get('yard_checks',{}),'ledger':profile['ledger'],'comps':list(comps.values()),'log':[]}
 
 def revoke(user):
  for token,session in list(SESSIONS.items()):
@@ -226,6 +226,8 @@ class Hosted(app.Handler):
    if path=='/api/settings':
     if GLOBAL_KEYS.intersection(p): return self.send({'error':'Shared scanner settings are owner-only'},code=403)
     profile['settings']=app.validated_settings(p,profile['settings'])
+   elif path=='/api/yard-check':
+    app.record_yard_check(profile,merged_state(user),p)
    elif path=='/api/pick':
     if p['status'] not in ('','found','purchased','skip'): raise ValueError('Unknown status')
     state=merged_state(user)
@@ -245,7 +247,13 @@ class Hosted(app.Handler):
     key=lambda r:(r['rule_id'],r['url'].split('?')[0].rstrip('/')) if r['url'] else (r['rule_id'],r['sold_date'],r['price'],r['notes'])
     comps={key(r):r for r in profile['comps']}; comps.update({key(r):r for r in rows}); profile['comps']=list(comps.values())
    else: return self.send({'error':'Not found'},code=404)
-   ACCOUNTS[user]['profile']=profile; save_accounts(); return self.send({'ok':True})
+   old_profile=ACCOUNTS[user]['profile']
+   ACCOUNTS[user]['profile']=profile
+   try: save_accounts()
+   except OSError:
+    ACCOUNTS[user]['profile']=old_profile
+    return self.send({'error':'Could not save. Please try again.'},code=500)
+   return self.send({'ok':True})
   except (ValueError,KeyError,TypeError,AttributeError) as e: return self.send({'error':str(e)},code=400)
 
 def apply_owner_memphis_origin():

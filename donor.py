@@ -84,12 +84,12 @@ def report(state,anchor):
  chosen=next((o for o in items if o['rule_id']==anchor),None)
  candidates=[]
  for row in items:
-  if row is chosen or row['rule_id']=='generic-manual' or row['local_only'] or row['picked'] in ('skip','purchased'):
+  if row.get('yard_checked') or row is chosen or row['rule_id']=='generic-manual' or row['local_only'] or row['picked'] in ('skip','purchased'):
    continue
   has_sale=bool(row['count'])
   # Never declare a profit if no usable sale or price supports it.
   known=bool(has_sale and row['price_known'])
-  if known and row['profit']<=0: continue
+  if known and row['recent_sale']['price']<=row['cost']: continue
   available=row['sale']-row['shipping']-row['fees']-row['reserve']
   tentative_cap=max(0,math.floor((available-settings['minimum_profit'])*100)/100) if has_sale else None
   if tentative_cap==0: tentative_cap=None
