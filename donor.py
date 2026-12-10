@@ -86,7 +86,7 @@ def report(state,anchor):
  for row in items:
   if row.get('yard_checked') or row is chosen or row['rule_id']=='generic-manual' or row['local_only'] or row['picked'] in ('skip','purchased'):
    continue
-  has_sale=bool(row['count'])
+  has_sale=bool(row['recent_sale'])
   # Never declare a profit if no usable sale or price supports it.
   known=bool(has_sale and row['price_known'])
   if known and row['recent_sale']['price']<=row['cost']: continue

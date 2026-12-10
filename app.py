@@ -1,5 +1,5 @@
 """Used Parts Flipper — multi-user nationwide sourcing engine. Python 3.10+, no dependencies."""
-import itertools, copy, argparse, csv, datetime as dt, io, json, math, os, re, statistics, threading, time
+import itertools, copy, argparse, csv, gzip, datetime as dt, io, json, math, os, re, statistics, threading, time
 from pathlib import Path
 import premium
 import sweep
@@ -55,7 +55,7 @@ MEMPHIS_CATALOGS={
    'sub-cover':'CARGO COVER, SHADE TYPE','honda-cover':'CARGO COVER, SHADE TYPE',
    'sub-clock':'CLOCK OR SMALL GAUGES (EACH)','exc-console':'CONSOLE (OVER 16in LENGTH)',
    'fox-lid':'CONSOLE LID','srx-hid':'HEADLIGHT LED OR HID LAMP ASSEMBLY W/BALLAST',
-   'saab-tail':'TAILLIGHT ASSEMBLY - SINGLE SIDE','f150-pedal':'SWITCH, MISC.',
+   'saab-tail':'TAILLIGHT ASSEMBLY - SINGLE SIDE','seq-tail-left-0c050':'TAILLIGHT ASSEMBLY - SINGLE SIDE','f150-pedal':'SWITCH, MISC.',
    'gm-switch':'SWITCH, POWER WINDOW (MULTIPLE) ONLY'}},
  'Pick Your Part Memphis':{
   'url':'https://www.pyp.com/prices/memphis-1215/','date':'2026-12-06',
@@ -578,7 +578,11 @@ def record_yard_check(target,state,p):
   yard,vin,rule=pieces
   if yard not in settings['selected_yards']: raise ValueError('Switch to this part’s trip city first.')
   vehicles=[v for v in state['vehicles'] if v['yard']==yard and v['vin']==vin]
-  rows=opportunities(settings,{**state,'vehicles':vehicles})
+  donor_state={**state,'vehicles':vehicles}
+  rows=opportunities(yard_list_settings(settings),donor_state)
+  # Preserve marking a part from a saved, dated timed route.
+  if settings.get('trip_date') and not any(o['id']==key for o in rows):
+   rows=opportunities(settings,donor_state)
   row=next((o for o in rows if o['id']==key),None)
   if row is None: raise ValueError('This target changed. Reload the trip and try again.')
   check_key=yard+'|'+vin if result=='car_gone' else key
@@ -622,7 +626,9 @@ def opportunities(s, state=None, donor_lookup=False):
  for o in result:
   o['yard_checked']=yard_check_blocks(state,o)
   if o['yard_checked']: o['eligible']=False; o['priority']=False
-  o['recent_sale']=with_sale_photo(next((c for c in o['comps'] if c['status'] in ('confirmed','displayed')),None))
+  usable=[c for c in premium.usable_comps(o['comps']) if c['status']=='confirmed' or not s['confirmed_only']]
+  o['recent_sale']=with_sale_photo(max(usable,key=lambda c:(c['sold_date'],c['status']=='confirmed',c['url']),default=None))
+  o['recent_sales_count']=len(usable)
  return sorted(result,key=lambda x:(x.get('priority',False),x.get('market_verified',bool(x['count'])),x['profit'],x['score']),reverse=True)
 
 def premium_watchlist(s,state,day,donor_lookup=False):
@@ -719,6 +725,61 @@ def plan(s,ops):
  results.sort(key=lambda x:x['adjusted'],reverse=True)
  return {'best':results[0] if results else None,'alternatives':results[:12],'method':'Greedy risk-adjusted selection, up to three yards; user-entered travel times, no live traffic or physical yard map.','date':s['trip_date'] or now().date().isoformat()}
 
+def yard_list_settings(s):
+ # A current inventory listing is useful until the yard removes it. Arrival
+ # age, drive time, duplicate limits and budget only constrain the timed route.
+ return {**s,'max_age':100000,'trip_date':''}
+
+def valid_pick_id(state,key):
+ if not isinstance(key,str) or len(key)>250: return False
+ yard,sep,tail=key.partition('|')
+ vin,sep2,_=tail.partition('|')
+ if not sep or not sep2: return False
+ s=region_settings(state['settings'])
+ scoped={**state,'vehicles':[v for v in state['vehicles'] if v['yard']==yard and v['vin']==vin]}
+ if any(o['id']==key for o in opportunities(yard_list_settings(s),scoped)): return True
+ return bool(s['trip_date']) and any(o['id']==key for o in opportunities(s,scoped))
+
+def yard_picklist(s,ops,status):
+ day=now().date()
+ result={}
+ evidence={}
+ for y in s['selected_yards']:
+  feed=status.get(y,{})
+  result[y]={'yard':y,'count':feed.get('count',0),'fresh':premium.timely(feed,now()),
+             'last_success':feed.get('last_success',''),'ids':[],'quote_ids':[],'types':0,
+             'missing_cost':0,'thin_sales':0,'checked':0}
+ groups={y:[] for y in result}; quotes={y:[] for y in result}
+ for o in ops:
+  y=o['yard']
+  if y not in result or not result[y]['fresh'] or o['research_snapshot'] or o['local_only']: continue
+  if o.get('fit','').startswith('Verify'): continue
+  rule=o['rule_id']
+  if rule not in evidence:
+   evidence[rule]=[c for c in premium.usable_comps(o['comps'])
+      if c['status']=='confirmed' or not s['confirmed_only']]
+  comps=evidence[rule]
+  if not comps: continue
+  if o['yard_checked'] or o['picked'] in ('purchased','skip'):
+   result[y]['checked']+=1; continue
+  latest=max(comps,key=lambda c:(c['sold_date'],c['status']=='confirmed',c['url']))
+  if not o['price_known']:
+   result[y]['missing_cost']+=1
+   quotes[y].append((latest['price'],o['id']))
+   continue
+  if o['profit']<=0 or latest['price']<=o['cost']: continue
+  within_60=sum(0<=age(c['sold_date'],day)<=60 for c in comps)
+  # Accept small positive margins only with repeated recent sales.
+  if o['profit']<15 and within_60<2:
+   result[y]['thin_sales']+=1; continue
+  groups[y].append((round(latest['price']-o['cost'],2),o['profit'],o['score'],o['id'],rule))
+ for y,rows in groups.items():
+  ordered=sorted(rows,key=lambda r:(-r[0],-r[1],-r[2],r[3]))
+  result[y]['ids']=[r[3] for r in ordered]
+  result[y]['types']=len({r[4] for r in rows})
+  result[y]['quote_ids']=[pid for price,pid in sorted(quotes[y],key=lambda r:(-r[0],r[1]))]
+ return list(result.values())
+
 def trip_readiness(s,ops,status,route):
  """Explain why a zero-route day did not route, and keep sourced leads visible."""
  yard_rows=[]
@@ -779,10 +840,21 @@ def day_market(s,state,ops,route,status):
 def view(state=None):
  state=STATE if state is None else state
  with LOCK:
-  s=region_settings(state['settings']); selected=set(s['selected_yards']); vehicles=[v for v in state['vehicles'] if v['yard'] in selected]; ops=opportunities(s,{**state,'vehicles':vehicles}); p=plan(s,ops)
+  s=region_settings(state['settings'])
+  selected=set(s['selected_yards'])
+  vehicles=[v for v in state['vehicles'] if v['yard'] in selected]
+  scoped={**state,'vehicles':vehicles}
+  route_ops=opportunities(s,scoped)
+  p=plan(s,route_ops)
+  ops=opportunities(yard_list_settings(s),scoped)
+  by_id={o['id']:o for o in ops}
+  route_eligible={o['id'] for o in route_ops if o['eligible']}
+  for o in ops: o['route_eligible']=o['id'] in route_eligible
+  # Opportunities can still open targets from any dated route.
+  ops+= [o for o in route_ops if o['id'] not in by_id]
   status={y:state['status'].get(y,{'state':'Awaiting first scan','count':0,'last_success':''}) for y in s['selected_yards'] if y in YARDS}
   catalog={y:{**v,'options':yard_option(s,y)} for y,v in YARDS.items() if y in selected}
-  return {'yard_checks':list(state.get('yard_checks',{}).values()),'trip_readiness':trip_readiness(s,ops,status,p),'day_market':day_market(s,state,ops,p,status),'comp_refresh':{**state.get('comp_refresh',{}),'configured':bool(DAILY_COMP_FEED or STATE['settings']['comps_feed'] or (DATA/'sold_comps.csv').exists()),'running':COMP_LOCK.locked()},'trip_cities':TRIP_CITIES,'settings':s,'vehicles':vehicles,'opportunities':ops,'premium_watchlist':premium_watchlist(s,state,dt.date.fromisoformat(s['trip_date']) if s['trip_date'] else now().date()),'plan':p,'status':status,'catalog':catalog,'local_price_catalogs':{y:{'url':MEMPHIS_CATALOGS[y]['url'],'date':state.get('memphis_price_catalogs',{}).get(y,{}).get('date',MEMPHIS_CATALOGS[y]['date']),'mapped_rules':len(MEMPHIS_CATALOGS[y]['map'])} for y in selected if y in MEMPHIS_CATALOGS},'states':STATE_NAMES,'pricekeys':sorted({r['pricekey'] for r in RULES}),'pricing_status':state['pricing_status'] if selected&set(LEGACY_YARDS) else 'Memphis: published catalog references with core included when mapped. Unmatched parts require local prices. Check official checkout fees.','log':state['log'][:30],'running':RUNNING,'last_scan':state['scan_at'],'comps':state['comps'],'rules':RULES,'ledger':state['ledger'],'today':now().date().isoformat(),'sources':{**{k:v['url'] for k,v in catalog.items()},'directory':DIRECTORY+'/locations','official_inventory':'https://upullrparts.com/inventory/' if selected&set(LEGACY_YARDS) else '', 'pricing':PRICE_URL if selected&set(LEGACY_YARDS) else ''}}
+  return {'yard_checks':list(state.get('yard_checks',{}).values()),'trip_readiness':trip_readiness(s,route_ops,status,p),'yard_picklist':yard_picklist(s,[o for o in ops if o['id'] in by_id],status),'day_market':day_market(s,state,route_ops,p,status),'comp_refresh':{**state.get('comp_refresh',{}),'configured':bool(DAILY_COMP_FEED or STATE['settings']['comps_feed'] or (DATA/'sold_comps.csv').exists()),'running':COMP_LOCK.locked()},'trip_cities':TRIP_CITIES,'settings':s,'vehicles':vehicles,'opportunities':ops,'premium_watchlist':premium_watchlist(s,state,dt.date.fromisoformat(s['trip_date']) if s['trip_date'] else now().date()),'plan':p,'status':status,'catalog':catalog,'local_price_catalogs':{y:{'url':MEMPHIS_CATALOGS[y]['url'],'date':state.get('memphis_price_catalogs',{}).get(y,{}).get('date',MEMPHIS_CATALOGS[y]['date']),'mapped_rules':len(MEMPHIS_CATALOGS[y]['map'])} for y in selected if y in MEMPHIS_CATALOGS},'states':STATE_NAMES,'pricekeys':sorted({r['pricekey'] for r in RULES}),'pricing_status':state['pricing_status'] if selected&set(LEGACY_YARDS) else 'Memphis: published catalog references with core included when mapped. Unmatched parts require local prices. Check official checkout fees.','log':state['log'][:30],'running':RUNNING,'last_scan':state['scan_at'],'comps':state['comps'],'rules':RULES,'ledger':state['ledger'],'today':now().date().isoformat(),'sources':{**{k:v['url'] for k,v in catalog.items()},'directory':DIRECTORY+'/locations','official_inventory':'https://upullrparts.com/inventory/' if selected&set(LEGACY_YARDS) else '', 'pricing':PRICE_URL if selected&set(LEGACY_YARDS) else ''}}
 
 def sweep_view(state, findings_only=False):
  s=region_settings(state['settings'])
@@ -852,7 +924,13 @@ class Handler(BaseHTTPRequestHandler):
  def send(self,data,typ='application/json; charset=utf-8',code=200,filename=None):
   if not isinstance(data,(str,bytes)): data=json.dumps(data,ensure_ascii=False)
   if isinstance(data,str): data=data.encode()
+  state_json=urlparse(self.path).path=='/api/state' and code==200 and len(data)>=65536
+  encodings=[x.strip().lower() for x in self.headers.get('Accept-Encoding','').split(',')]
+  allows_gzip=any(x.split(';')[0].strip()=='gzip' and not re.search(r';\s*q=0(?:\.0*)?$',x) for x in encodings)
+  if state_json and allows_gzip: data=gzip.compress(data,compresslevel=3,mtime=0)
   self.send_response(code); self.send_header('Content-Type',typ); self.send_header('Content-Length',str(len(data))); self.send_header('Cache-Control','no-store'); self.send_header('X-Content-Type-Options','nosniff')
+  if state_json: self.send_header('Vary','Accept-Encoding')
+  if state_json and allows_gzip: self.send_header('Content-Encoding','gzip')
   if filename: self.send_header('Content-Disposition',f'attachment; filename="{filename}"')
   self.end_headers(); self.wfile.write(data)
  def do_GET(self):
@@ -899,7 +977,7 @@ class Handler(BaseHTTPRequestHandler):
    elif path=='/api/pick':
     if p['status'] not in ('','found','purchased','skip'): raise ValueError('Unknown status')
     with LOCK:
-     if p['id'] not in {o['id'] for o in opportunities(STATE['settings'])}: raise ValueError('Unknown opportunity')
+     if not valid_pick_id(STATE,p['id']): raise ValueError('Unknown opportunity')
      STATE['picks'][p['id']]=p['status']; save()
    elif path=='/api/ledger':
     with LOCK:
@@ -954,7 +1032,8 @@ for rid,date,price,item,notes in RESEARCH_COMPS:
  if (rid,url) not in known and rid in {r['id'] for r in RULES}:
   STATE['comps'].append(dict(rule_id=rid,sold_date=date,price=price,url=url,status='displayed',notes=notes))
 
-for filename in ('premium_comps.csv','quick_comps.csv','donor_comps.csv'):
+for filename in ('premium_comps.csv','quick_comps.csv','donor_comps.csv','yard_list_comps.csv'):
+ if not (ROOT/filename).exists(): continue
  for row in csv.DictReader(io.StringIO((ROOT/filename).read_text(encoding='utf-8'))):
   c=normalize_comp(row)
   if (c['rule_id'],c['url']) not in known: STATE['comps'].append(c)

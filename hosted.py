@@ -231,7 +231,7 @@ class Hosted(app.Handler):
    elif path=='/api/pick':
     if p['status'] not in ('','found','purchased','skip'): raise ValueError('Unknown status')
     state=merged_state(user)
-    if p['id'] not in {o['id'] for o in app.opportunities(state['settings'],state)}: raise ValueError('Unknown opportunity')
+    if not app.valid_pick_id(state,p['id']): raise ValueError('Unknown opportunity')
     profile['picks'][p['id']]=p['status']
    elif path=='/api/ledger':
     row={'date':app.iso_date(p['date']),'part':str(p['part'])[:300]}

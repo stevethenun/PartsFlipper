@@ -545,7 +545,7 @@
       2002,
       2006
     ],
-    "part": "Cargo cover",
+    "part": "Black retractable cargo cover",
     "pricekey": "CARGO COVER",
     "cost": 17.16,
     "estimate": 70,
@@ -555,7 +555,7 @@
       "None"
     ],
     "location": "Rear cargo bay.",
-    "check": "Complete end caps and retraction; measure box.",
+    "check": "Match the black OEM retractable shade behind the rear seats. Not the picnic table, floor panel, or aftermarket cover. Check both end caps and retraction.",
     "query": "2002-2006 CR-V Cargo cover OEM"
   },
   {
@@ -1142,5 +1142,27 @@
     "query": "{year} Volvo {model} Sensus navigation display OEM",
     "research_rule": true,
     "local_only": false
+  },
+  {
+    "id": "seq-tail-left-0c050",
+    "model": "SEQUOIA",
+    "years": [
+      2005,
+      2007
+    ],
+    "part": "Left rear tail lamp · 81560-0C050",
+    "pricekey": "TAILLIGHT",
+    "cost": 28.85,
+    "estimate": 0,
+    "shipping": 16,
+    "minutes": 12,
+    "tools": [
+      "10 mm socket",
+      "Plastic trim tools",
+      "Phone camera"
+    ],
+    "location": "Driver-side rear quarter panel.",
+    "check": "Match Toyota label 81560-0C050. Left outer on the body, not the tailgate lamp. Inspect lens, harness and tabs; do not pool with the right side.",
+    "query": "Toyota Sequoia 81560-0C050 left OEM tail lamp"
   }
 ]
