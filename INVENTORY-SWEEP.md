@@ -94,3 +94,16 @@ Use `--video-plan` for the rotating search suggestions and retain
 `video_checks` rows (`url`, `checked`, `status`) to avoid repeating unrelated or
 inaccessible clips. Valid results are `extracted`, `no_part_detail` and
 `source_limited`. These are coverage records, not sales data.
+
+
+### Reference photos on trip cards
+
+Optional `photo_url` in `daily_sold_comps.csv` is the primary eBay image from
+that exact sold listing (`https://i.ebayimg.com/images/g/.../s-l500.jpg` or
+another supported size). Capture it only when the listing and part match and
+the page exposes the original listing’s photo. Never reuse the photo of a
+recommended item or a different listing. Leave it blank if the listing or image
+is unavailable. The card links back to that listing and hides a broken image.
+The image is a reference for recognition, not a photo of the car’s part in the
+yard. Existing known photos are keyed by exact eBay listing ID in
+`sold_photos.json`. The app does not scrape marketplaces during a trip page load.

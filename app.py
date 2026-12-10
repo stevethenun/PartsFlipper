@@ -345,13 +345,41 @@ def valid_number(v,low,high):
  if not math.isfinite(x) or not low<=x<=high: raise ValueError(f'Value outside {low}–{high}')
  return x
 
+def ebay_item_id(url):
+ """Only direct eBay listing URLs, not sold-search pages or redirects."""
+ try: parsed=urlparse(str(url or '').strip())
+ except ValueError: return None
+ if parsed.scheme!='https' or parsed.netloc not in ('www.ebay.com','ebay.com'): return None
+ match=re.fullmatch(r'/itm/(?:[^/]+/)?([0-9]{9,15})/?',parsed.path)
+ return match.group(1) if match else None
+
+def ebay_photo_url(url):
+ """Only the eBay-hosted image format; never fetch arbitrary input server-side."""
+ try: parsed=urlparse(str(url or '').strip())
+ except ValueError: return None
+ if parsed.scheme!='https' or parsed.netloc!='i.ebayimg.com': return None
+ if not re.fullmatch(r'/images/g/[A-Za-z0-9_~-]{4,48}/s-l[0-9]{2,4}\.(?:jpg|jpeg|png|webp)',parsed.path): return None
+ return 'https://i.ebayimg.com'+parsed.path
+
+SOLD_PHOTOS=load(ROOT/'sold_photos.json')
+
+def with_sale_photo(comp):
+ if not comp: return comp
+ item=ebay_item_id(comp.get('url'))
+ if not item: return comp
+ photo=ebay_photo_url(comp.get('photo_url')) or ebay_photo_url(SOLD_PHOTOS.get(item))
+ return {**comp,'photo_url':photo} if photo else comp
+
 def normalize_comp(r):
  rid=str(r['rule_id']).strip(); date=iso_date(str(r['sold_date'])); status=str(r.get('status','confirmed')).strip().lower(); url=str(r.get('url','')).strip()
  if rid not in {x['id'] for x in RULES}: raise ValueError('Unknown rule: '+rid)
  if status not in ('confirmed','displayed','offer_unknown'): raise ValueError('Invalid status: '+status)
  if date>now().date().isoformat(): raise ValueError('Sale date is in the future')
  if url and urlparse(url).scheme not in ('http','https'): raise ValueError('Invalid source URL')
- return dict(rule_id=rid,sold_date=date,price=valid_number(r['price'],.01,100000),url=url,status=status,notes=str(r.get('notes',''))[:500])
+ row=dict(rule_id=rid,sold_date=date,price=valid_number(r['price'],.01,100000),url=url,status=status,notes=str(r.get('notes',''))[:500])
+ photo=ebay_photo_url(r.get('photo_url'))
+ if photo and ebay_item_id(url): row['photo_url']=photo
+ return row
 
 def import_comps(text, skip_unrecognized_rules=False):
  reader=csv.DictReader(io.StringIO(text.lstrip('\ufeff')))
@@ -592,7 +620,7 @@ def opportunities(s, state=None, donor_lookup=False):
  for o in result:
   o['yard_checked']=yard_check_blocks(state,o)
   if o['yard_checked']: o['eligible']=False; o['priority']=False
-  o['recent_sale']=next((c for c in o['comps'] if c['status'] in ('confirmed','displayed')),None)
+  o['recent_sale']=with_sale_photo(next((c for c in o['comps'] if c['status'] in ('confirmed','displayed')),None))
  return sorted(result,key=lambda x:(x.get('priority',False),x.get('market_verified',bool(x['count'])),x['profit'],x['score']),reverse=True)
 
 def premium_watchlist(s,state,day,donor_lookup=False):

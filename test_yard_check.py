@@ -53,7 +53,7 @@ class YardCheckTest(unittest.TestCase):
 
  def test_missing_comp_is_not_a_price_and_newest_sale_is_not_forecast(self):
   target=next(o for o in self.ops() if o['id']==self.key)
-  self.assertEqual(target['recent_sale'],next(c for c in target['comps'] if c['status'] in ('confirmed','displayed')))
+  self.assertEqual(target['recent_sale']['url'],next(c['url'] for c in target['comps'] if c['status'] in ('confirmed','displayed')))
   self.assertNotEqual(target['recent_sale']['price'],target['sale'])
   self.assertTrue(all(o['recent_sale'] is None for o in self.ops() if not o['count']))
 
