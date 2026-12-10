@@ -26,3 +26,15 @@
 
 ## Tests
 `python -m unittest -v` (Python 3.10+). The hosting entry point is `python hosted.py`, not `app.py`. The server expects HTTPS termination and an exact public HTTPS origin. Deployment and live source access must be verified after the service is created.
+
+
+### Texarkana trip
+
+Choose **A day in Texarkana** to start from Magnolia, Arkansas. This profile
+uses Pickers on the Arkansas side and UAPI on the Texas side. Inventory
+comes from the public full yard listings; confirm any donor and option
+before leaving. Where a source does not publish a VIN, cards show the row,
+vehicle, and arrival information without presenting a VIN decode. Duplicate
+indistinguishable rows are omitted rather than guessed. Both yards have
+published price links. The UAPI catalog uses the non-member price and
+includes sales tax; Pickers prices don't include the optional warranty.

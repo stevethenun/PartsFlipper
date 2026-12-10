@@ -190,7 +190,7 @@ def rollup(vehicles,rules,comps,status,market,today,max_age,matcher):
  counts={'donors':0,'families':0,'exact_searches':0,'category_searches':0,'category_count':len(CATEGORIES)}
  buckets={}
  for v in vehicles:
-  if not VIN.fullmatch(v.get('vin','')): continue
+  if not VIN.fullmatch(v.get('vin','')) and not re.fullmatch(r'YARD-[A-F0-9]{20}',v.get('inventory_ref','')): continue
   try: age=(today-iso(v['added'])).days
   except (ValueError,TypeError,KeyError): continue
   if not 0<=age<=max_age: continue
@@ -215,7 +215,7 @@ def rollup(vehicles,rules,comps,status,market,today,max_age,matcher):
  def add_meta(rows):
   ys=sorted({v['yard'] for v in rows})
   return {'count':len(rows),'yards':ys,'freshest':max(v['added'] for v in rows),
-    'examples':[{'yard':v['yard'],'row':v['row'],'vin':v['vin'],'added':v['added'],'vehicle':str(v['year'])+' '+v['model']}
+    'examples':[{'yard':v['yard'],'row':v['row'],'vin':v['vin'],'inventory_ref':v.get('inventory_ref',''),'added':v['added'],'vehicle':str(v['year'])+' '+v['model']}
        for v in sorted(rows,key=lambda r:r['added'],reverse=True)[:3]]}
  for (make,model,year),rows in buckets.items():
   v=enrich(rows[0]); meta=add_meta(rows)

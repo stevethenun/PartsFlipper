@@ -1,5 +1,5 @@
 """Used Parts Flipper — multi-user nationwide sourcing engine. Python 3.10+, no dependencies."""
-import itertools, copy, argparse, csv, gzip, datetime as dt, io, json, math, os, re, statistics, threading, time
+import itertools, copy, argparse, csv, gzip, hashlib, datetime as dt, io, json, math, os, re, statistics, threading, time
 from pathlib import Path
 import premium
 import sweep
@@ -66,9 +66,25 @@ MEMPHIS_CATALOGS={
    'gm-bose':'AMPLIFIER','lex-audio':'AMPLIFIER','bmw-audio':'AMPLIFIER','volvo-audio':'AMPLIFIER',
    'sub-cover':'CARGO COVER','honda-cover':'CARGO COVER','exc-console':'CENTER CONSOLE',
    'gm-switch':'DOOR ELECTRICAL SWITCH (MULTI)'}}}
+TEXARKANA_CATALOGS={
+ 'Pickers Texarkana':{
+  'url':'https://www.pickerstxk.com/Home/PartPrices','date':'2026-12-10','columns':(6,1,5),
+  'rows':{'AMPLIFIER':[16.56,0],'CONSOLE (ANY)':[16.56,0],'CONSOLE LID':[8.28,0],
+          'INSTRUMENT CLUSTER':[30,0],'TAIL LIGHT ASSEMBLY':[25,0]},
+  'map':{**{r:'AMPLIFIER' for r in ('gm-bose','lex-audio','bmw-audio','volvo-audio','lex-gs-ml')},
+         **{r:'CONSOLE (ANY)' for r in ('quick-gmt800-long-gray','quick-gm-short-beige','quick-ram-roof-p74','quick-ram-roof-sunroof','quick-tacoma-gray-tray','quick-tundra-brown-roof','quick-nissan-d40-sunroof')},
+         'fox-lid':'CONSOLE LID','gm-z71-cluster':'INSTRUMENT CLUSTER',
+         **{r:'TAIL LIGHT ASSEMBLY' for r in ('saab-tail','q50-tail','seq-tail-left-0c050')}}},
+ 'UAPI Texarkana':{
+  'url':'https://uapi.biz/prices','date':'2026-12-10','columns':(4,2,3),'tax_included':True,
+  'rows':{'INSTRUMENT CLUSTER - NO REFUND':[35,0],'TAIL LIGHT - NO REFUND':[25,0]},
+  'map':{'gm-z71-cluster':'INSTRUMENT CLUSTER - NO REFUND',
+         **{r:'TAIL LIGHT - NO REFUND' for r in ('saab-tail','q50-tail','seq-tail-left-0c050')}}}}
+LOCAL_CATALOGS={**MEMPHIS_CATALOGS,**TEXARKANA_CATALOGS}
+
 STATE.setdefault('memphis_price_catalogs',{})
 def memphis_price(state,yard,rule_id):
- spec=MEMPHIS_CATALOGS.get(yard)
+ spec=LOCAL_CATALOGS.get(yard)
  if not spec: return None
  name=spec['map'].get(rule_id)
  if not name: return None
@@ -77,12 +93,23 @@ def memphis_price(state,yard,rule_id):
  rows=stored.get('rows',spec['rows'])
  value=rows.get(name)
  if not value: return None
- return {'label':name,'base':value[0],'core':value[1],'date':stored.get('date',spec['date']),'url':spec['url']}
+ return {'label':name,'base':value[0],'core':value[1],'date':stored.get('date',spec['date']),'url':spec['url'],'tax_included':spec.get('tax_included',False)}
 MEMPHIS_YARDS={
  'Pull-A-Part Memphis':{'name':'Pull-A-Part Memphis','address':'2955 Farrisview Blvd, Memphis, TN 38118, USA','phone':'901-543-5400','state':'TN','url':DIRECTORY+'/pull-a-part/pull-a-part-memphis','slug':'pull-a-part-memphis','official':'https://www.pullapart.com/locations/tennessee/memphis/','pricing':'https://www.pullapart.com/used-auto-parts/parts-pricing/'},
  'Pick Your Part Memphis':{'name':'Pick Your Part Memphis','address':'966 W Mitchell Rd, Memphis, TN 38109, USA','phone':'901-785-9285','state':'TN','url':DIRECTORY+'/lkq-pick-your-part/pick-your-part-memphis','slug':'pick-your-part-memphis','official':'https://www.pyp.com/inventory/memphis-1215','pricing':'https://www.pyp.com/prices/memphis-1215/'}}
+TEXARKANA_YARDS={
+ 'Pickers Texarkana':{'name':'Pickers Texarkana','address':'5512 E 9th St, Texarkana, AR 71854, USA',
+  'phone':'870-772-1880','state':'AR','url':DIRECTORY+'/auto-parts-pickers/auto-parts-pickers-texarkana',
+  'official':'https://www.pickerstxk.com/Home/Inventory','pricing':'https://www.pickerstxk.com/Home/PartPrices',
+  'hours_note':'Daily 9 a.m.–5 p.m.; last admission 4:45 p.m.','allow_unpublished_vin':True},
+ 'UAPI Texarkana':{'name':'UAPI Texarkana','address':'7000 W New Boston Rd, Texarkana, TX 75501, USA',
+  'phone':'888-854-8274','state':'TX','url':DIRECTORY+'/uapi-auto-parts/uapi-texarkana',
+  'official':'https://uapi.biz/locations/texarkana','pricing':'https://uapi.biz/prices',
+  'hours_note':'Mon–Fri 8 a.m.–5 p.m.; Sat 8 a.m.–3 p.m.; Sun closed. Free admission.',
+  'allow_unpublished_vin':True}}
 YARDS.update(MEMPHIS_YARDS)
-TRIP_CITIES={'twin_cities':{'label':'A day in the Twin Cities','state':'MN','yards':list(LEGACY_YARDS)},'memphis':{'label':'A day in Memphis','state':'TN','yards':list(MEMPHIS_YARDS)}}
+YARDS.update(TEXARKANA_YARDS)
+TRIP_CITIES={'twin_cities':{'label':'A day in the Twin Cities','state':'MN','yards':list(LEGACY_YARDS)},'memphis':{'label':'A day in Memphis','state':'TN','yards':list(MEMPHIS_YARDS)},'texarkana':{'label':'A day in Texarkana','state':'AR','yards':list(TEXARKANA_YARDS)}}
 TRIP_KEYS=('origin','home_zip','home_state','radius','selected_yards','yard_options','tax','out_east','out_rose','back_east','back_rose','between','fuel','admission','open','close','last_entry','start','end','lunch')
 STATE['catalog']=YARDS
 STATE.setdefault('scan_attempts',{})
@@ -91,7 +118,9 @@ STATE['settings'].setdefault('yard_options',{})
 STATE['settings'].setdefault('home_zip','')
 STATE['settings'].setdefault('home_state','MN')
 STATE['settings'].setdefault('radius',100)
-SUBSCRIPTIONS=lambda: set(LEGACY_YARDS)|set(MEMPHIS_YARDS)
+def subscribed_yards():
+ return {y for city in TRIP_CITIES.values() for y in city['yards']}
+SUBSCRIPTIONS=subscribed_yards
 
 def save():
  with LOCK:
@@ -117,16 +146,27 @@ class Tables(HTMLParser):
    if self.cell is not None: self.cell.append(d)
 
 USER_AGENT='UsedPartsFlipper/1.0 (personal inventory monitor)'
+ROBOTS_CACHE={}
+ROBOTS_LOCK=threading.Lock()
+
 def fetch(url, robots=True, headers=None):
  u=urlparse(url)
  if u.scheme!='https' or not u.hostname: raise ValueError('HTTPS required')
  if robots:
-  rp=RobotFileParser(); rp.set_url(f'{u.scheme}://{u.netloc}/robots.txt')
-  try:
-   with urlopen(Request(rp.url,headers={'User-Agent':USER_AGENT}),timeout=12) as f: rp.parse(f.read(256000).decode('utf-8','replace').splitlines())
-  except Exception as e:
-   if getattr(e,'code',None)!=404: raise RuntimeError('Cannot verify robots.txt: '+str(e))
-   rp.parse([])
+  root=f'{u.scheme}://{u.netloc}/robots.txt'
+  with ROBOTS_LOCK: cached=ROBOTS_CACHE.get(root)
+  if cached and time.monotonic()-cached[0]<300: rp=cached[1]
+  else:
+   rp=RobotFileParser(); rp.set_url(root)
+   try:
+    with urlopen(Request(root,headers={'User-Agent':USER_AGENT}),timeout=12) as f:
+     rp.parse(f.read(256000).decode('utf-8','replace').splitlines())
+   except Exception as e:
+    if getattr(e,'code',None)!=404: raise RuntimeError('Cannot verify robots.txt: '+str(e))
+    rp.parse([])
+   with ROBOTS_LOCK:
+    if len(ROBOTS_CACHE)>=64: ROBOTS_CACHE.clear()
+    ROBOTS_CACHE[root]=(time.monotonic(),rp)
   if not rp.can_fetch(USER_AGENT,url): raise PermissionError('Source robots.txt disallows this request')
  with urlopen(Request(url,headers={'User-Agent':USER_AGENT,**(headers or {})}),timeout=25) as f:
   b=f.read(8_000_001)
@@ -201,14 +241,14 @@ def region_settings(s, default_legacy=True):
   if not current_city_is_memphis(s) and 'memphis' not in s['origin'].lower():
    s['origin']='Memphis, Tennessee, USA'; s['home_zip']=''
   s['tax']=9.75
- if not s['origin']: s['origin']='Memphis, Tennessee, USA' if city=='memphis' else 'Twin Cities, Minnesota, USA'
+ if not s['origin']: s['origin']={'memphis':'Memphis, Tennessee, USA','texarkana':'Magnolia, Arkansas, USA'}.get(city,'Twin Cities, Minnesota, USA')
  return s
 
 def current_city_is_memphis(s):
  return s.get('trip_city')=='memphis' and s.get('home_zip','').startswith('38')
 
 def choose_city(current,city):
- if city not in TRIP_CITIES: raise ValueError('Choose Twin Cities or Memphis.')
+ if city not in TRIP_CITIES: raise ValueError('Choose a listed trip city.')
  s=region_settings(current)
  if s['trip_city']==city: return s
  profiles=copy.deepcopy(s['city_profiles'])
@@ -217,6 +257,8 @@ def choose_city(current,city):
  base.update(home_zip='',home_state=TRIP_CITIES[city]['state'],radius=100,selected_yards=list(TRIP_CITIES[city]['yards']),yard_options={})
  if city=='memphis':
   base.update(origin='Memphis, Tennessee, USA',tax=9.75,between=30,fuel=20,start='08:00',end='17:00')
+ elif city=='texarkana':
+  base.update(origin='Magnolia, Arkansas, USA',between=25,fuel=25,start='08:00',end='18:00')
  else:
   base['origin']=DEFAULTS['origin']
  base.update(profiles.get(city,{}))
@@ -229,6 +271,8 @@ def yard_option(s,y):
  base={'out':s['out_east'] if east else s['out_rose'] if legacy else 45,'back':s['back_east'] if east else s['back_rose'] if legacy else 45,'open':s['open'],'last_entry':s['last_entry'],'close':s['close'],'admission':s['admission'] if legacy else 0,'miles':None,'prices':{},'verified':legacy}
  # Published Pull-A-Part hours/admission are not proof of the user's drive time.
  if y=='Pull-A-Part Memphis': base.update(open='08:00',last_entry='16:30',close='16:30',admission=2)
+ if y=='Pickers Texarkana': base.update(out=65,back=65,open='09:00',last_entry='16:45',close='17:00')
+ if y=='UAPI Texarkana': base.update(out=75,back=75,open='08:00',last_entry='16:30',close='17:00',admission=0)
  return {**base,**s.get('yard_options',{}).get(y,{})}
 
 def update_region(s,p):
@@ -280,13 +324,39 @@ def iso_date(s):
   except ValueError: pass
  raise ValueError('Invalid date '+s)
 
+VIN_PATTERN=r'[A-HJ-NPR-Z0-9]{17}'
+YARD_REF_PATTERN=r'YARD-[A-F0-9]{20}'
+
+def vehicle_key(row):
+ return row.get('vin') or row.get('inventory_ref','')
+
+def valid_vehicle_key(value):
+ return isinstance(value,str) and bool(re.fullmatch(r'(?:'+VIN_PATTERN+'|'+YARD_REF_PATTERN+')',value))
+
+def yard_inventory_ref(row):
+ fields=[str(row[name]).strip().upper() for name in ('yard','year','make','model','color','row','added')]
+ return 'YARD-'+hashlib.sha256(json.dumps(fields).encode()).hexdigest()[:20].upper()
+
+UAPI_MODEL_ALIASES={('CHEVROLET','SUB150'):'Suburban 1500',('CHEVROLET','SILV15'):'Silverado 1500',
+                    ('GMC','SIER15'):'Sierra 1500',('TOYOTA','SEQUOI'):'Sequoia'}
+
 def parse_inventory(html,yard):
  p=Tables(); p.feed(html); rows=[]
  for r in p.rows:
-  if len(r)<7 or not re.fullmatch(r'\d{4}',r[0]) or not re.fullmatch(r'[A-HJ-NPR-Z0-9]{17}',r[5].upper()): continue
+  if len(r)<7 or not re.fullmatch(r'\d{4}',r[0]): continue
+  vin=r[5].strip().upper()
+  known=bool(re.fullmatch(VIN_PATTERN,vin))
+  if not known and (not YARDS.get(yard,{}).get('allow_unpublished_vin') or vin not in ('','—','-','N/A')): continue
   try: added=iso_date(r[6])
   except ValueError: continue
-  rows.append(dict(yard=yard,year=int(r[0]),make='' if r[1] in ('—','-','') else r[1],model=r[2],color=r[3],row=r[4],vin=r[5].upper(),added=added,source='JunkyardInventory.com'))
+  make='' if r[1] in ('—','-') else r[1]
+  model=UAPI_MODEL_ALIASES.get((make.upper(),r[2].upper()),r[2]) if yard=='UAPI Texarkana' else r[2]
+  row=dict(yard=yard,year=int(r[0]),make=make,model=model,color=r[3],row=r[4],vin=vin if known else '',
+           added=added,source='JunkyardInventory.com')
+  if not known:
+   if not model or not r[4] or r[4] in ('—','-'): continue
+   row['inventory_ref']=yard_inventory_ref(row)
+  rows.append(row)
  text=' '.join(p.text)
  pages=re.search(r'Page\s+(\d+)\s+of\s+(\d+)\s*[·•]?\s*([\d,]+)\s+vehicles total',text,re.I)
  count=re.search(r'([\d,]+)\s+of\s+([\d,]+)\s+vehicles',text,re.I)
@@ -301,7 +371,7 @@ def scan_yard(yard):
   table=Tables(); table.feed(html)
   p=re.search(r'Page\s+(\d+)\s+of\s+(\d+)\s*[·•]?\s*[\d,]+\s+vehicles total',' '.join(table.text),re.I)
   if p and (int(p[1])!=no or int(p[2])!=pages): raise ValueError('Inventory returned an unexpected page')
-  return tuple(row['vin'] for row in rows)
+  return tuple(vehicle_key(row) for row in rows)
  signatures={page_shape(first,rows,1)}
  for page in range(2,pages+1):
   time.sleep(1.1)
@@ -316,16 +386,16 @@ def scan_yard(yard):
  if raw!=total: raise ValueError(f'Incomplete snapshot: {raw} table rows of {total}; no replacement')
  unique={}; conflicts=set()
  for v in rows:
-  k=v['vin']
+  k=vehicle_key(v)
   if k in conflicts: continue
   old=unique.get(k)
   if old is None: unique[k]=v; continue
   identity=('year','model','row','added','color')
-  if any(v[f]!=old[f] for f in identity):
+  if not v['vin'] or any(v[f]!=old[f] for f in identity):
    unique.pop(k); conflicts.add(k)
  # Identical rows are often repeated at page boundaries. Conflicting rows are
  # not suitable for a route. Large overlaps still indicate a suspect scan.
- if total and not unique: raise ValueError('No usable VIN/date rows; retained snapshot')
+ if total and not unique: raise ValueError('No usable vehicle rows; retained snapshot')
  if total>=50 and len(rows)-len(unique)>max(8,total*.18):
   raise ValueError('Excess duplicate or conflicting VINs; retained previous snapshot')
  return list(unique.values()), total-len(unique)
@@ -398,7 +468,7 @@ def import_comps(text, skip_unrecognized_rules=False):
  return len(rows)
 
 def parse_memphis_prices(html,yard):
- spec=MEMPHIS_CATALOGS[yard]
+ spec=LOCAL_CATALOGS[yard]
  if yard=='Pull-A-Part Memphis' and 'Pull-A-Part - Memphis' not in html and 'Pull-A-Part Memphis' not in html: raise ValueError('Memphis not listed in chain catalog')
  p=Tables(); p.feed(html); rows={}
  wanted={x.upper():x for x in spec['map'].values()}
@@ -407,12 +477,17 @@ def parse_memphis_prices(html,yard):
   if not re.fullmatch(r'\$[\d,]+\.\d{2}',v.strip()): raise ValueError('Unrecognized price cell')
   return float(v.strip()[1:].replace(',',''))
  for row in p.rows:
-  if len(row)!=3 and not (yard=='Pick Your Part Memphis' and len(row)>=4): continue
+  if 'columns' in spec:
+   expected,base_i,core_i=spec['columns']
+   if len(row)!=expected: continue
+   if yard=='Pickers Texarkana' and row[4].casefold()!='each': continue
+  else:
+   if len(row)!=3 and not (yard=='Pick Your Part Memphis' and len(row)>=4): continue
+   base_i,core_i=(2,3) if yard=='Pick Your Part Memphis' and len(row)>=4 else (1,2)
   label=row[0].strip().upper()
   if label not in wanted: continue
   # PYP official catalog displays total / base / core / optional guarantee.
   # Never use the headline total as the base and add the core a second time.
-  base_i,core_i=(2,3) if yard=='Pick Your Part Memphis' and len(row)>=4 else (1,2)
   base=dollars(row[base_i]); core=dollars(row[core_i])
   if base<=0: raise ValueError('Invalid base price')
   rows[wanted[label]]=[base,core]
@@ -420,7 +495,7 @@ def parse_memphis_prices(html,yard):
  return rows
 
 def refresh_memphis_prices(yard):
- spec=MEMPHIS_CATALOGS[yard]
+ spec=LOCAL_CATALOGS[yard]
  rows=parse_memphis_prices(fetch(spec['url']),yard)
  with LOCK:
   STATE['memphis_price_catalogs'][yard]={'rows':rows,'date':now().date().isoformat()}
@@ -494,8 +569,9 @@ def refresh(only_yards=None, manual=False, release_key=None):
  RUNNING=True
  try:
   with LOCK:
-   if release_key and STATE.get('release_inventory_check')==release_key: return
-   if release_key: STATE['release_inventory_check']=release_key
+   completed=STATE.setdefault('release_inventory_checks',[])
+   if release_key and (release_key in completed or STATE.get('release_inventory_check')==release_key): return
+   if release_key: completed.append(release_key)
    opts=STATE['settings'].copy(); STATE['scan_at']=now().isoformat(); save()
   if opts['monitor'] or manual or release_key:
    with LOCK: targets=sorted(SUBSCRIPTIONS() & set(YARDS))
@@ -506,7 +582,7 @@ def refresh(only_yards=None, manual=False, release_key=None):
     try:
      rows,omitted=scan_yard(yard)
      with LOCK:
-      old={v['vin'] for v in STATE['vehicles'] if v['yard']==yard}; fresh={v['vin'] for v in rows}
+      old={vehicle_key(v) for v in STATE['vehicles'] if v['yard']==yard}; fresh={vehicle_key(v) for v in rows}
       STATE['vehicles']=[v for v in STATE['vehicles'] if v['yard']!=yard]+rows
       STATE['status'][yard]={'state':'Full snapshot retrieved'+(f' ({omitted} duplicate or unusable rows omitted)' if omitted else ''),'count':len(rows),'omitted':omitted,'last_success':now().isoformat(),'new':len(fresh-old),'removed':len(old-fresh)}; save()
      log(f'{yard}: {len(rows)} vehicles; {len(fresh-old)} newly observed, {len(old-fresh)} no longer listed')
@@ -516,7 +592,7 @@ def refresh(only_yards=None, manual=False, release_key=None):
      with LOCK: STATE['status'][yard]['state']='Refresh failed — previous data retained'; save()
      log(f'{yard}: {e}')
    for yard in targets:
-    if yard in MEMPHIS_CATALOGS:
+    if yard in LOCAL_CATALOGS:
      try: refresh_memphis_prices(yard)
      except Exception as e: log(f'{yard} pricing: {e}; last catalog retained')
    try:
@@ -557,7 +633,7 @@ CHECK_RESULTS = {'part_found', 'part_gone', 'car_gone', 'undo'}
 
 def yard_check_blocks(state, opportunity):
  checks=state.get('yard_checks',{})
- key=opportunity['yard']+'|'+opportunity['vin']
+ key=opportunity['yard']+'|'+vehicle_key(opportunity)
  return key in checks or opportunity['id'] in checks
 
 def record_yard_check(target,state,p):
@@ -573,11 +649,11 @@ def record_yard_check(target,state,p):
  else:
   settings=region_settings(state['settings'])
   pieces=key.split('|')
-  if len(pieces)!=3 or not re.fullmatch(r'[A-HJ-NPR-Z0-9]{17}',pieces[1]):
-   raise ValueError('This part needs a valid VIN to record a check.')
+  if len(pieces)!=3 or not valid_vehicle_key(pieces[1]):
+   raise ValueError('This part needs a stable yard listing to record a check.')
   yard,vin,rule=pieces
   if yard not in settings['selected_yards']: raise ValueError('Switch to this part’s trip city first.')
-  vehicles=[v for v in state['vehicles'] if v['yard']==yard and v['vin']==vin]
+  vehicles=[v for v in state['vehicles'] if v['yard']==yard and vehicle_key(v)==vin]
   donor_state={**state,'vehicles':vehicles}
   rows=opportunities(yard_list_settings(settings),donor_state)
   # Preserve marking a part from a saved, dated timed route.
@@ -587,7 +663,7 @@ def record_yard_check(target,state,p):
   if row is None: raise ValueError('This target changed. Reload the trip and try again.')
   check_key=yard+'|'+vin if result=='car_gone' else key
   # Retain earlier part checks in case a whole-car check is later undone.
-  checks[check_key]={'id':check_key,'result':result,'yard':yard,'vin':vin,
+  checks[check_key]={'id':check_key,'result':result,'yard':yard,'vin':row['vin'],'inventory_ref':row.get('inventory_ref',''),
     'vehicle':row['vehicle'],'row':row['row'],'part':None if result=='car_gone' else row['part'],
     'checked_at':now().isoformat()}
  target['yard_checks']=checks
@@ -615,13 +691,13 @@ def opportunities(s, state=None, donor_lookup=False):
    yo=yard_option(s,v['yard']); local=yo['prices'].get(r['pricekey']); legacy=v['yard'] in LEGACY_YARDS
    reference=memphis_price(state,v['yard'],r['id'])
    price_known=local is not None or reference is not None or (legacy and (not r.get('research_rule') or r['pricekey'] in state['prices']))
-   cost=local if local is not None else state['prices'].get(r['pricekey'],r['cost']) if legacy else reference['base']+reference['core'] if reference is not None else r['cost']; landed=round(cost*(1+s['tax']/100),2); fee=round(sale*s['fee']/100+s['order_fee'],2); reserve=round(sale*s['return_reserve']/100,2)
+   cost=local if local is not None else state['prices'].get(r['pricekey'],r['cost']) if legacy else reference['base']+reference['core'] if reference is not None else r['cost']; landed=round(cost*(1 if local is None and reference and reference['tax_included'] else 1+s['tax']/100),2); fee=round(sale*s['fee']/100+s['order_fee'],2); reserve=round(sale*s['return_reserve']/100,2)
    profit=round(sale-landed-r['shipping']-fee-reserve,2); roi=round(100*profit/landed,1)
    score=round(profit*confidence*(1+max(0,7-days)*.015)/(1+r['minutes']/90),3)
-   ident=v['yard']+'|'+v['vin']+'|'+r['id']; query=r['query'].replace('{year}',str(v['year'])).replace('{make}',v.get('make','')).replace('{model}',v['model']) if r['model']!='*' else f"{v['year']} {v.get('make','')} {v['model']} owner manual OEM"
+   ident=v['yard']+'|'+vehicle_key(v)+'|'+r['id']; query=r['query'].replace('{year}',str(v['year'])).replace('{make}',v.get('make','')).replace('{model}',v['model']) if r['model']!='*' else f"{v['year']} {v.get('make','')} {v['model']} owner manual OEM"
    picked=state['picks'].get(ident,'')
    stale=not premium.timely(state['status'].get(v['yard'],{}),now()) or v.get('research_snapshot',False)
-   result.append(dict(id=ident,rule_id=r['id'],yard=v['yard'],vehicle=f"{v['year']} {v['model']}",vin=v['vin'],row=v['row'],color=v['color'],added=v['added'],age=days,part=r['part'],cost=cost,landed=round(landed,2),sale=sale,shipping=r['shipping'],fees=round(fee,2),reserve=round(reserve,2),profit=profit,roi=roi,score=score,minutes=r['minutes'],tools=r['tools'],location=r['location'],check=r['check'],evidence=evidence,comps=sorted(comps,key=lambda x:x['sold_date'],reverse=True),confirmed=len(confirmed),count=len(usable),latest=max((c['sold_date'] for c in usable),default=''),sold_url=sold_link(query),picked=picked,local_only=r.get('local_only',False),research_snapshot=stale,inventory_source=v.get('source',''),source_url=v.get('source_url',YARDS[v['yard']]['url']),catalog_price=reference if local is None else None,official_price_url=YARDS[v['yard']].get('pricing',PRICE_URL),price_source='User-entered local price' if local is not None else ('Refreshed Minnesota label' if r['pricekey'] in state['prices'] else 'Minnesota baseline / verify checkout') if legacy else (('Published catalog: '+reference['label']+' (checked '+reference['date']+'; core included, confirm fees)') if reference is not None else 'UNKNOWN local price — Minnesota fallback, research only'),price_known=price_known,eligible=bool(usable) and price_known and not r.get('local_only') and not stale and profit>=s['minimum_profit'] and roi>=s['minimum_roi'] and picked not in ('purchased','skip')))
+   result.append(dict(id=ident,rule_id=r['id'],yard=v['yard'],vehicle=f"{v['year']} {v['model']}",vin=v['vin'],inventory_ref=v.get('inventory_ref',''),row=v['row'],color=v['color'],added=v['added'],age=days,part=r['part'],cost=cost,landed=round(landed,2),sale=sale,shipping=r['shipping'],fees=round(fee,2),reserve=round(reserve,2),profit=profit,roi=roi,score=score,minutes=r['minutes'],tools=r['tools'],location=r['location'],check=r['check'],evidence=evidence,comps=sorted(comps,key=lambda x:x['sold_date'],reverse=True),confirmed=len(confirmed),count=len(usable),latest=max((c['sold_date'] for c in usable),default=''),sold_url=sold_link(query),picked=picked,local_only=r.get('local_only',False),research_snapshot=stale,inventory_source=v.get('source',''),source_url=v.get('source_url',YARDS[v['yard']]['url']),catalog_price=reference if local is None else None,official_price_url=YARDS[v['yard']].get('pricing',PRICE_URL),price_source='User-entered local price' if local is not None else ('Refreshed Minnesota label' if r['pricekey'] in state['prices'] else 'Minnesota baseline / verify checkout') if legacy else (('Published catalog: '+reference['label']+' (checked '+reference['date']+'; core included, confirm fees)') if reference is not None else 'UNKNOWN local price — Minnesota fallback, research only'),price_known=price_known,eligible=bool(usable) and price_known and not r.get('local_only') and not stale and profit>=s['minimum_profit'] and roi>=s['minimum_roi'] and picked not in ('purchased','skip')))
  result.extend(premium_opportunities(s,state,day,donor_lookup))
  for o in result:
   o['yard_checked']=yard_check_blocks(state,o)
@@ -663,24 +739,25 @@ def premium_opportunities(s,state,day,donor_lookup=False):
    fit=premium.model_match(v,r)
    if not fit: continue
    uncertain=fit.startswith('Verify')
+   if not v['vin'] and r.get('pricekey')=='ABS PUMP': uncertain=True; fit='Verify VIN and trim in person'
    yo=yard_option(s,yard); local=yo['prices'].get(r['pricekey'])
    reference=memphis_price(state,yard,r['id']) if not r['quote'] else None
    listed=yard in LEGACY_YARDS and not r['quote'] and (r['pricekey']=='ABS PUMP' or r.get('quick') or r.get('donor_only'))
    known=local is not None or listed or reference is not None
    cost=local if local is not None else (state['prices'].get(r['pricekey'],r['cost'])+r['core']) if listed else (
      reference['base']+reference['core'] if reference else r['cost'])
-   landed=round(cost*(1+s['tax']/100),2)
+   landed=round(cost*(1 if local is None and reference and reference['tax_included'] else 1+s['tax']/100),2)
    profit=round(m['available']-landed,2) if m and known else 0
    roi=round(100*profit/landed,1) if landed else 0
    stale=not premium.timely(state['status'].get(yard,{}),now()) or v.get('research_snapshot',False)
-   ident=yard+'|'+v['vin']+'|'+r['id']; picked=state['picks'].get(ident,'')
+   ident=yard+'|'+vehicle_key(v)+'|'+r['id']; picked=state['picks'].get(ident,'')
    priority=repeated and known and not uncertain and not stale and profit>=max(floor,s['minimum_profit']) and roi>=s['minimum_roi']
    eligible=priority and not r.get('donor_only') and picked not in ('purchased','skip')
    hold=('Checkout quote needed' if not known else 'Verify engine or trim by VIN' if uncertain else
          'Inventory needs a fresh check' if stale else f'Need {needed} recent matching sold prices' if not repeated else
          'Below this trip’s profit / ROI hurdle' if not priority else 'Exact part label and condition must be checked')
    rows=m['comps'] if m else []
-   result.append(dict(id=ident,rule_id=r['id'],yard=yard,vehicle=f"{v['year']} {v['model']}",vin=v['vin'],row=v['row'],color=v['color'],
+   result.append(dict(id=ident,rule_id=r['id'],yard=yard,vehicle=f"{v['year']} {v['model']}",vin=v['vin'],inventory_ref=v.get('inventory_ref',''),row=v['row'],color=v['color'],
     added=v['added'],age=days,part=r['part'],cost=cost,landed=landed,sale=sale,shipping=r['shipping'],fees=m['fees'] if m else 0,
     reserve=m['reserve'] if m else 0,profit=profit,roi=roi,score=round(profit*(.9 if evidence=='Confirmed' else .75)/(1+r['minutes']/90),3),
     minutes=r['minutes'],tools=r['tools'],location=r['location'],check=r['check'],evidence=evidence,comps=sorted(rows,key=lambda c:c['sold_date'],reverse=True),
@@ -698,24 +775,27 @@ def clock(x): return f'{int(x)//60:02d}:{int(x)%60:02d}'
 def route_url(order,s):
  return 'https://www.google.com/maps/dir/?'+urlencode({'api':1,'origin':s['origin'],'destination':s['origin'],'waypoints':'|'.join(YARDS[y]['address'] for y in order),'travelmode':'driving'})
 def plan(s,ops):
- results=[]; selected=[y for y in s.get('selected_yards',LEGACY_YARDS) if y in YARDS and yard_option(s,y)['verified'] and (yard_option(s,y)['miles'] is None or yard_option(s,y)['miles']<=s.get('radius',100))]
+ day=dt.date.fromisoformat(s['trip_date']) if s['trip_date'] else now().date()
+ results=[]; selected=[y for y in s.get('selected_yards',LEGACY_YARDS) if not (y=='UAPI Texarkana' and day.weekday()==6) and y in YARDS and yard_option(s,y)['verified'] and (yard_option(s,y)['miles'] is None or yard_option(s,y)['miles']<=s.get('radius',100))]
  by_yard={y:[o for o in ops if o['yard']==y and o['eligible']] for y in selected}
  # Evaluate up to three stops among up to six selected yards, using explicit travel estimates.
  for n in range(1,min(3,len(selected))+1):
   for order in itertools.permutations(selected,n):
    start=mins(s['start']); end=mins(s['end']); first=yard_option(s,order[0]); back=yard_option(s,order[-1])['back']; current=start+first['out']; budget=s['budget']; chosen=[]; stops=[]; counts={}; viable=True
    for idx,y in enumerate(order):
-    yo=yard_option(s,y); current=max(current,mins(yo['open'])); rest=len(order)-idx-1; deadline=min(mins(yo['close']),end-back-rest*(s['between']+s['lunch']+15))-15
+    yo=yard_option(s,y)
+    if y=='UAPI Texarkana' and day.weekday()==5: yo={**yo,'last_entry':min(yo['last_entry'],'14:45'),'close':min(yo['close'],'15:00')}
+    current=max(current,mins(yo['open'])); rest=len(order)-idx-1; deadline=min(mins(yo['close']),end-back-rest*(s['between']+s['lunch']+15))-15
     if current>mins(yo['last_entry']) or current>=deadline: viable=False; break
     available=deadline-current; allot=available if not rest else int(available/(rest+1))
     if allot<10: viable=False; break
     candidates=sorted(by_yard[y],key=lambda o:(o.get('priority',False),o['score']),reverse=True); picks=[]; used=0; vins=set()
     for o in candidates:
-     overhead=0 if o['vin'] in vins else 5
+     overhead=0 if vehicle_key(o) in vins else 5
      if o['landed']>budget+1e-6 or used+o['minutes']+overhead>allot or counts.get(o['rule_id'],0)>=s['max_per_rule']: continue
-     budget-=o['landed']; used+=o['minutes']+overhead; counts[o['rule_id']]=counts.get(o['rule_id'],0)+1; picks.append(o); vins.add(o['vin'])
+     budget-=o['landed']; used+=o['minutes']+overhead; counts[o['rule_id']]=counts.get(o['rule_id'],0)+1; picks.append(o); vins.add(vehicle_key(o))
     if not picks: viable=False; break
-    picks.sort(key=lambda o:(int(o['row']) if o['row'].isdigit() else 99999,o['row'],o['vin'],-o['score']))
+    picks.sort(key=lambda o:(int(o['row']) if o['row'].isdigit() else 99999,o['row'],vehicle_key(o),-o['score']))
     stops.append({'yard':y,**YARDS[y],'arrive':clock(current),'depart':clock(current+used+15),'minutes':used,'parts':picks})
     chosen+=picks; current+=used+15
     if rest: current+=s['between']+s['lunch']
@@ -736,7 +816,7 @@ def valid_pick_id(state,key):
  vin,sep2,_=tail.partition('|')
  if not sep or not sep2: return False
  s=region_settings(state['settings'])
- scoped={**state,'vehicles':[v for v in state['vehicles'] if v['yard']==yard and v['vin']==vin]}
+ scoped={**state,'vehicles':[v for v in state['vehicles'] if v['yard']==yard and vehicle_key(v)==vin]}
  if any(o['id']==key for o in opportunities(yard_list_settings(s),scoped)): return True
  return bool(s['trip_date']) and any(o['id']==key for o in opportunities(s,scoped))
 
@@ -854,7 +934,7 @@ def view(state=None):
   ops+= [o for o in route_ops if o['id'] not in by_id]
   status={y:state['status'].get(y,{'state':'Awaiting first scan','count':0,'last_success':''}) for y in s['selected_yards'] if y in YARDS}
   catalog={y:{**v,'options':yard_option(s,y)} for y,v in YARDS.items() if y in selected}
-  return {'yard_checks':list(state.get('yard_checks',{}).values()),'trip_readiness':trip_readiness(s,route_ops,status,p),'yard_picklist':yard_picklist(s,[o for o in ops if o['id'] in by_id],status),'day_market':day_market(s,state,route_ops,p,status),'comp_refresh':{**state.get('comp_refresh',{}),'configured':bool(DAILY_COMP_FEED or STATE['settings']['comps_feed'] or (DATA/'sold_comps.csv').exists()),'running':COMP_LOCK.locked()},'trip_cities':TRIP_CITIES,'settings':s,'vehicles':vehicles,'opportunities':ops,'premium_watchlist':premium_watchlist(s,state,dt.date.fromisoformat(s['trip_date']) if s['trip_date'] else now().date()),'plan':p,'status':status,'catalog':catalog,'local_price_catalogs':{y:{'url':MEMPHIS_CATALOGS[y]['url'],'date':state.get('memphis_price_catalogs',{}).get(y,{}).get('date',MEMPHIS_CATALOGS[y]['date']),'mapped_rules':len(MEMPHIS_CATALOGS[y]['map'])} for y in selected if y in MEMPHIS_CATALOGS},'states':STATE_NAMES,'pricekeys':sorted({r['pricekey'] for r in RULES}),'pricing_status':state['pricing_status'] if selected&set(LEGACY_YARDS) else 'Memphis: published catalog references with core included when mapped. Unmatched parts require local prices. Check official checkout fees.','log':state['log'][:30],'running':RUNNING,'last_scan':state['scan_at'],'comps':state['comps'],'rules':RULES,'ledger':state['ledger'],'today':now().date().isoformat(),'sources':{**{k:v['url'] for k,v in catalog.items()},'directory':DIRECTORY+'/locations','official_inventory':'https://upullrparts.com/inventory/' if selected&set(LEGACY_YARDS) else '', 'pricing':PRICE_URL if selected&set(LEGACY_YARDS) else ''}}
+  return {'yard_checks':list(state.get('yard_checks',{}).values()),'trip_readiness':trip_readiness(s,route_ops,status,p),'yard_picklist':yard_picklist(s,[o for o in ops if o['id'] in by_id],status),'day_market':day_market(s,state,route_ops,p,status),'comp_refresh':{**state.get('comp_refresh',{}),'configured':bool(DAILY_COMP_FEED or STATE['settings']['comps_feed'] or (DATA/'sold_comps.csv').exists()),'running':COMP_LOCK.locked()},'trip_cities':TRIP_CITIES,'settings':s,'vehicles':vehicles,'opportunities':ops,'premium_watchlist':premium_watchlist(s,state,dt.date.fromisoformat(s['trip_date']) if s['trip_date'] else now().date()),'plan':p,'status':status,'catalog':catalog,'local_price_catalogs':{y:{'url':LOCAL_CATALOGS[y]['url'],'date':state.get('memphis_price_catalogs',{}).get(y,{}).get('date',LOCAL_CATALOGS[y]['date']),'mapped_rules':len(LOCAL_CATALOGS[y]['map'])} for y in selected if y in LOCAL_CATALOGS},'states':STATE_NAMES,'pricekeys':sorted({r['pricekey'] for r in RULES}),'pricing_status':state['pricing_status'] if selected&set(LEGACY_YARDS) else 'Published local catalog references with core included when mapped. Unmatched parts require local prices. Check official checkout fees.','log':state['log'][:30],'running':RUNNING,'last_scan':state['scan_at'],'comps':state['comps'],'rules':RULES,'ledger':state['ledger'],'today':now().date().isoformat(),'sources':{**{k:v['url'] for k,v in catalog.items()},'directory':DIRECTORY+'/locations','official_inventory':'https://upullrparts.com/inventory/' if selected&set(LEGACY_YARDS) else '', 'pricing':PRICE_URL if selected&set(LEGACY_YARDS) else ''}}
 
 def sweep_view(state, findings_only=False):
  s=region_settings(state['settings'])
@@ -883,7 +963,7 @@ def sweep_view(state, findings_only=False):
    landed=round(cost*(1+s['tax']/100),2) if cost is not None else None
    # Yard catalog categories may not cover all options in a complete assembly.
    net=round(m['available']-landed,2) if m and m['repeats']>=3 and landed is not None else None
-   options.append(dict(cost=cost,yard=y,row=v['row'],vin=v['vin'],vehicle=f"{v['year']} {v['model']}",added=v['added'],
+   options.append(dict(cost=cost,yard=y,row=v['row'],vin=v['vin'],inventory_ref=v.get('inventory_ref',''),vehicle=f"{v['year']} {v['model']}",added=v['added'],
     source_url=v.get('source_url',YARDS[y]['url']),landed=landed,net=net,
     price_note='User-entered checkout estimate' if local is not None else
      'Catalog estimate incl. stated core; verify fees' if price_snapshot and price_snapshot[1] is not None else

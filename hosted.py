@@ -13,7 +13,7 @@ PUBLIC_URL = os.environ.get('RENDER_EXTERNAL_URL', os.environ.get('FLIPPER_PUBLI
 TTL = 7 * 24 * 3600
 SESSIONS = {}; ATTEMPTS = deque(); AUTH_LOCK = app.LOCK
 COOKIE = '__Host-flipper_session'
-LOGIN = '''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101718"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><title>Parts Flipper | Sign in</title><style>*{box-sizing:border-box}body{margin:0;background:#101718;color:#e8edeb;font:16px/1.5 system-ui;min-height:100dvh;display:grid;place-items:center;padding:24px}main{width:min(100%,410px);background:#192325;border:1px solid #344543;border-radius:24px;padding:28px}img{width:64px;height:64px;border-radius:16px}h1{font-size:30px;margin:12px 0 0}p{color:#a4b4b0}label{display:block;margin:18px 0 6px}input,button{font:inherit;width:100%;padding:14px;border-radius:12px}input{background:#101718;color:#fff;border:1px solid #4c615a}button{background:#a5e6a2;color:#102219;border:0;font-weight:750;margin-top:24px}.err{color:#ffaba5}small{color:#a4b4b0}</style></head><body><main><img src="/apple-touch-icon.png" alt=""><h1>Parts Flipper</h1><p>Private sourcing dashboard · Twin Cities &amp; Memphis</p><form method="post" action="/login"><label for="u">Username</label><input id="u" name="username" autocomplete="username" autocapitalize="none" required maxlength="128"><label for="p">Password</label><input id="p" type="password" name="password" autocomplete="current-password" required maxlength="512"><div class="err" role="alert">{message}</div><button>Sign in</button></form><p><small>Find it. Pull it. Flip it.</small></p></main></body></html>'''
+LOGIN = '''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101718"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><title>Parts Flipper | Sign in</title><style>*{box-sizing:border-box}body{margin:0;background:#101718;color:#e8edeb;font:16px/1.5 system-ui;min-height:100dvh;display:grid;place-items:center;padding:24px}main{width:min(100%,410px);background:#192325;border:1px solid #344543;border-radius:24px;padding:28px}img{width:64px;height:64px;border-radius:16px}h1{font-size:30px;margin:12px 0 0}p{color:#a4b4b0}label{display:block;margin:18px 0 6px}input,button{font:inherit;width:100%;padding:14px;border-radius:12px}input{background:#101718;color:#fff;border:1px solid #4c615a}button{background:#a5e6a2;color:#102219;border:0;font-weight:750;margin-top:24px}.err{color:#ffaba5}small{color:#a4b4b0}</style></head><body><main><img src="/apple-touch-icon.png" alt=""><h1>Parts Flipper</h1><p>Private sourcing dashboard · Twin Cities, Memphis &amp; Texarkana</p><form method="post" action="/login"><label for="u">Username</label><input id="u" name="username" autocomplete="username" autocapitalize="none" required maxlength="128"><label for="p">Password</label><input id="p" type="password" name="password" autocomplete="current-password" required maxlength="512"><div class="err" role="alert">{message}</div><button>Sign in</button></form><p><small>Find it. Pull it. Flip it.</small></p></main></body></html>'''
 
 # Keep the existing owner state untouched. Friend profiles live on the same persistent disk.
 ACCOUNTS_FILE = app.DATA/'accounts.json'
@@ -37,7 +37,7 @@ for _account in ACCOUNTS.values():
  _account['profile']['settings']=app.region_settings(_account['profile']['settings'],False)
 
 def subscriptions():
- return set(app.LEGACY_YARDS)|set(app.MEMPHIS_YARDS)
+ return app.subscribed_yards()
 app.SUBSCRIPTIONS=subscriptions
 
 def merged_state(user):
@@ -187,7 +187,7 @@ class Hosted(app.Handler):
    n=int(self.headers.get('Content-Length','0'))
    if not 0<n<=100000: raise ValueError('Invalid body size')
    p=json.loads(self.rfile.read(n)); profile=app.STATE if user==OWNER else ACCOUNTS[user]['profile']; current=app.region_settings(profile['settings'],user==OWNER)
-   if 'add' in p: raise ValueError('Choose one of the two trip cities; their yards are preconfigured.')
+   if 'add' in p: raise ValueError('Choose one of the listed trip cities; their yards are preconfigured.')
    profile['settings']=app.update_region(current,p)
    if user==OWNER: app.save()
    else: save_accounts()
@@ -286,6 +286,7 @@ def initial_refresh_then_scheduler():
  try:
   if PUBLIC_URL=='https://parts-flipper.onrender.com':
    app.refresh(release_key='2026-12-06-day-plan-inventory')
+   app.refresh(only_yards=list(app.TEXARKANA_YARDS),release_key='2026-12-10-texarkana')
  except Exception:
   print('Day Plan initial refresh could not finish',flush=True)
  app.scheduler()

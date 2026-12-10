@@ -17,7 +17,7 @@ import video_leads
 def main():
  parser=argparse.ArgumentParser()
  parser.add_argument('--live',action='store_true',help='Read complete public yard snapshots through the existing source checks.')
- parser.add_argument('--city',choices=['all','twin_cities','memphis'],default='all')
+ parser.add_argument('--city',choices=['all',*app.TRIP_CITIES],default='all')
  parser.add_argument('--age',type=int,default=45,choices=range(1,121),metavar='1..120')
  parser.add_argument('--budget',type=int,default=60,choices=range(4,241),metavar='4..240')
  parser.add_argument('--video-input',type=Path,help='Add validated public video leads found this run from a local JSON array.')
@@ -32,7 +32,7 @@ def main():
    if len(raw)>300000: raise ValueError('Video input is oversized')
    fresh=video_leads.validate(json.loads(raw),{c[0] for c in sweep.CATEGORIES})
   except (OSError,TypeError,KeyError,ValueError) as e: parser.error(f'invalid video input: {e}')
- yards=list(app.LEGACY_YARDS)+list(app.MEMPHIS_YARDS) if args.city=='all' else app.TRIP_CITIES[args.city]['yards']
+ yards=list(dict.fromkeys(y for city in app.TRIP_CITIES.values() for y in city['yards'])) if args.city=='all' else app.TRIP_CITIES[args.city]['yards']
  state=app.STATE
  vehicles=[v for v in state['vehicles'] if v['yard'] in yards]
  prices={}; errors={}; live_yards={}
@@ -56,9 +56,9 @@ def main():
     prices['MN']=app.parse_prices(app.fetch(app.PRICE_URL))
   except Exception as e: errors['MN prices']=str(e)[:170]
   for y in yards:
-   if y not in app.MEMPHIS_CATALOGS: continue
+   if y not in app.LOCAL_CATALOGS: continue
    try:
-    spec=app.MEMPHIS_CATALOGS[y]
+    spec=app.LOCAL_CATALOGS[y]
     # Accept only labels in the recognized official/public yard catalog.
     prices[y]=app.parse_memphis_prices(app.fetch(spec['url']),y)
    except Exception as e: errors[y+' prices']=str(e)[:170]
@@ -77,7 +77,7 @@ def main():
  for y in yards:
   if y in app.LEGACY_YARDS and prices.get('MN'):
    normalized_prices[y]={k:[v,None] for k,v in prices['MN'].items() if k in sweep.LABELS}
-  elif y in prices:
+  elif y in prices and y in app.MEMPHIS_YARDS:
    names={'AMPLIFIER':'AMPLIFIER/EQUALIZER','ANTI LOCK BRAKE (ABS UNIT)':'ABS PUMP',
           'HEADLIGHT LED OR HID LAMP ASSEMBLY W/BALLAST':'HEADLAMP HID','CARGO COVER, SHADE TYPE':'CARGO COVER',
           'TAILLIGHT ASSEMBLY - SINGLE SIDE':'TAILLIGHT','CENTER CONSOLE':'CONSOLE (ANY)'}

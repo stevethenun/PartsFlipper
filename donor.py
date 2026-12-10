@@ -56,20 +56,20 @@ def decode(vin,year):
 
 def snapshot(state,vin,yard):
  """Call with the app lock held; no external requests here."""
- if not re.fullmatch(VIN_PATTERN,vin):
-  raise ValueError('Enter a complete 17-character donor VIN.')
+ if not app.valid_vehicle_key(vin):
+  raise ValueError('Choose a listed donor or enter a complete VIN.')
  s=app.region_settings(state['settings'])
  if not yard or yard not in s['selected_yards']:
   raise LookupError('This donor’s yard is not selected. Switch to its trip city first.')
- v=next((v for v in state['vehicles'] if v['vin']==vin and v['yard']==yard),None)
+ v=next((v for v in state['vehicles'] if app.vehicle_key(v)==vin and v['yard']==yard),None)
  if v is None:
-  raise LookupError('This VIN is no longer in the selected yard snapshot. Check the yard’s current inventory.')
+  raise LookupError('This donor is no longer in the selected yard snapshot. Check the yard’s current inventory.')
  return {**state,'settings':s,'vehicles':[dict(v)],'comps':list(state['comps']),
     'picks':dict(state['picks']),'prices':dict(state['prices']),'status':{yard:dict(state['status'].get(yard,{}))}}
 
 def report(state,anchor):
  v=state['vehicles'][0]
- profile=decode(v['vin'],v['year'])
+ profile=decode(v['vin'],v['year']) if v['vin'] else {}
  # VIN data assists the existing model match; it never asserts option content.
  # Keep the original yard model string (e.g. RX400h) for display and aliases.
  matchrow=dict(v)
@@ -105,5 +105,5 @@ def report(state,anchor):
  # before they are curated into the dedicated route/yard pricing rules.
  discoveries=[f for f in app.sweep_view({**state,'vehicles':[matchrow]},findings_only=True)['findings'] if f['matching_donors']]
  return {'vehicle':v,'profile':profile,'anchor':chosen,'backups':candidates[:18],'discoveries':discoveries[:8],
-        'source':VIN_URL+urlencode({'VIN':v['vin']}),
+        'source':VIN_URL+urlencode({'VIN':v['vin']}) if v['vin'] else v.get('source_url',app.YARDS[v['yard']]['url']),
         'yard_status':state['status'].get(v['yard'],{}),'has_more':len(candidates)>18}
