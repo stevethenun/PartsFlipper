@@ -159,20 +159,21 @@ document.addEventListener('error',e=>{
  const photo=e.target?.closest?.('a.pull-photo');
  if(photo)photo.remove();
 },true);
-function simplePart(o,trip){
+function simplePart(o,trip,lead=false){
  const c=o.recent_sale;
  const cost=o.price_known!==false&&o.cost!=null?Number(o.cost):null;
  const sold=c?Number(c.price):null;
- const gross=cost!=null&&sold!=null?Math.round((sold-cost)*100)/100:null;
+ const gross=!lead&&cost!=null&&sold!=null?Math.round((sold-cost)*100)/100:null;
  return `<article class="pull-card">
  ${trip?`<div class="pull-meta">Row ${esc(o.row||'unknown')} · ${esc(o.vehicle)}${o.color?' · '+esc(o.color):''}</div>`:''}
  <div class="pull-identity"><div><h3>${esc(o.part)}</h3>
  ${trip?donorLink(o,true):''}</div>
  ${salePhoto(c,o.part)}</div>
+ ${lead?`<div class="pull-meta">Inspect first · ${esc(o.walk_note)}. Not included in profit totals.</div>`:''}
  <div class="pull-money">
   <div><small>Part cost</small><strong>${cost==null?'—':money(cost)}</strong></div>
   <div><small>Recent sold</small><strong>${c?link(c.url,money(sold)):'—'}</strong></div>
-  <div><small>Potential profit</small><strong class="potential ${gross==null?'':gross>=0?'green':'bad'}">${gross==null?'—':money(gross)}</strong></div>
+  <div><small>${lead?'Profit not verified':'Potential profit'}</small><strong class="potential ${gross==null?'':gross>=0?'green':'bad'}">${gross==null?'—':money(gross)}</strong></div>
  </div>
  <details class="trip-extra"><summary>Part details${o.tools?.length?' &amp; tools':''}</summary>
   ${o.part_numbers?.length?`<p>OEM: ${esc(o.part_numbers.join(', '))}</p>`:''}
@@ -190,11 +191,12 @@ function activePlan(){return D.plan.alternatives[planIdx]||D.plan.best}
 function day(){
  const p=activePlan(), yards=D.yard_picklist||[];
  const totals=yards.reduce((n,y)=>n+y.ids.length,0);
+ const donors=yards.reduce((n,y)=>n+(y.walk_vehicles||0),0);
  const byId=new Map(D.opportunities.map(o=>[o.id,o]));
  return `<div class="panel trip-head"><h2>Daily trip</h2>
- <p class="muted">${totals} parts to check · sorted by potential profit within each yard</p>
+ <p class="muted">${donors} vehicles with parts to check · ${totals} priced pulls</p>
  <p class="pull-meta">Departure: ${esc(D.settings.origin)}</p>
- <p class="pull-meta">Potential profit is recent sold price minus listed yard cost, before marketplace fees, shipping or travel. ${D.settings.trip_city==='texarkana'?'UAPI includes tax in its listed prices.':''} Only unchecked parts with usable sold evidence are listed. Smaller margins need repeat recent sales.</p>
+ <p class="pull-meta">Potential profit is recent sold price minus listed yard cost, before marketplace fees, shipping or travel. ${D.settings.trip_city==='texarkana'?'UAPI includes tax in its listed prices.':''} Priced pulls come first, sorted by potential profit. Walk-the-yard leads sit below them and are not purchase recommendations.</p>
  <details class="trip-extra noprint"><summary>Optional timed route &amp; downloads</summary>${timedTrip(p)}
  <p><button type="button" onclick="exportYardList()">Export all yard picks (CSV)</button></p></details>
  </div>
@@ -223,7 +225,7 @@ function renderYardList(y,byId){
  const directions=yardData?.address?link('https://www.google.com/maps/dir/?api=1&origin='+enc(D.settings.origin)+'&destination='+enc(yardData.address)+'&travelmode=driving','Directions'):'';
  const tools=[...new Set(items.flatMap(o=>o.tools||[]))].filter(t=>t!=='None').sort();
  return `<section class="panel"><div class="yardhead"><div><h2>${esc(y.yard)}</h2>
- <div class="pull-meta">${y.fresh?`${y.count} vehicles listed · ${items.length} parts to check · ${y.types} part types`:'Inventory needs a fresh check'}</div>
+ <div class="pull-meta">${y.fresh?`${y.count} vehicles listed · ${y.walk_vehicles||0} with parts to check · ${items.length} priced pulls`:'Inventory needs a fresh check'}</div>
  <div class="pull-meta">Last successful scan: ${esc(date)}</div>
  <small>${directions} · ${link(D.sources[y.yard],'Yard inventory')}${yardData?.official?' · '+link(yardData.official,'Official yard'):''}</small>
  ${yardData?.hours_note?`<div class="pull-meta">${esc(yardData.hours_note)} · <a href="tel:${esc(yardData.phone.replace(/[^0-9]/g,''))}">${esc(yardData.phone)}</a></div>`:''}</div></div>
@@ -233,6 +235,9 @@ function renderYardList(y,byId){
  ${y.thin_sales?`<p class="pull-meta">${y.thin_sales} small-margin matches need more recent sales.</p>`:''}
  ${quotes.length?`<details class="trip-extra" data-quote-yard="${esc(y.yard)}"><summary>More sold matches that need a yard price (${quotes.length})</summary>
  <p class="pull-meta">Recent sale found, but the yard price is unknown. Get a quote before pulling these.</p>
+ <div data-quote-cards></div></details>` : ''}
+ ${y.lead_ids?.length?`<details class="trip-extra" open data-quote-yard="${esc(y.yard)}" data-walk="1"><summary>Walk-the-yard leads: ${y.lead_vehicles} vehicles · ${y.lead_ids.length} parts</summary>
+ <p class="pull-meta">These are specific parts to look for on currently listed cars. Confirm the part number, condition and recent sales before paying.</p>
  <div data-quote-cards></div></details>`:''}
  </section>`;
 }
@@ -241,10 +246,23 @@ function renderQuotes(el){
  if(!yard)return;
  const byId=new Map(D.opportunities.map(o=>[o.id,o]));
  const n=Number(el.dataset.n)||yardBatch;
- const rows=yard.quote_ids.map(id=>byId.get(id)).filter(Boolean);
+ const isWalk=el.dataset.walk==='1';
+ const rows=(isWalk?yard.lead_ids:yard.quote_ids).map(id=>byId.get(id)).filter(Boolean);
  const region=el.querySelector('[data-quote-cards]');
- region.innerHTML=rows.slice(0,n).map(o=>simplePart(o,true)).join('')+
-   (rows.length>n?`<button type="button" class="noprint" data-quote-more>Show ${Math.min(yardBatch,rows.length-n)} more</button> <small>Showing ${n} of ${rows.length}</small>`:'');
+ const groups=new Map();
+ if(isWalk)for(const o of rows){
+  const key=donorKey(o);
+  if(!groups.has(key))groups.set(key,[]);
+  groups.get(key).push(o);
+ }
+ const grouped=[...groups.values()];
+ const total=isWalk?grouped.length:rows.length;
+ region.innerHTML=(isWalk?grouped.slice(0,n).map(list=>{
+   const o=list[0];
+   return `<details class="trip-extra"><summary>Row ${esc(o.row||'unknown')} · ${esc(o.vehicle)} · ${list.length} ${list.length===1?'part':'parts'}</summary>
+   ${donorLink(o,true)}${list.map(p=>simplePart(p,true,true)).join('')}</details>`;
+ }).join(''):rows.slice(0,n).map(o=>simplePart(o,true)).join(''))+
+   (total>n?`<button type="button" class="noprint" data-quote-more>Show ${Math.min(yardBatch,total-n)} more</button> <small>Showing ${n} of ${total} ${isWalk?'vehicles':'parts'}</small>`:'');
  const more=region.querySelector('[data-quote-more]');
  if(more)more.onclick=()=>{el.dataset.n=n+yardBatch;renderQuotes(el)};
  bindChecks(region);
@@ -292,7 +310,7 @@ function bindDirectory(){document.querySelectorAll('[data-add-dir]').forEach(b=>
 function settings(){let s=D.settings;let group=(title,arr)=>`<div class="panel"><h3>${title}</h3><div class="fields">${arr.map(([k,l,t,c])=>field(k,l,s[k],t||'number',c||'')).join('')}</div></div>`;return `<form id="settingsForm">${group('Trip & purchasing',[['origin','Home / departure address','text','wide'],['trip_date','Trip date (blank = today)','date'],['budget','Inventory budget incl. tax ($)'],['start','Leave home','time'],['end','Latest return home','time'],['minimum_profit','Minimum modeled profit ($)'],['minimum_roi','Minimum ROI (%)'],['max_age','Maximum donor age (days)'],['max_per_rule','Maximum copies per rule']])}${group('Shared trip estimates',[['between','Between any two yards (min; use conservative value)'],['lunch','Lunch buffer per transfer (min)'],['fuel','Fuel / other trip costs ($)']])}<div class="panel"><p>Set individual yard hours, admission, travel time and part prices under Local yards.</p><button type="button" onclick="go('Local yards')">Local yard settings</button></div>${group('Profit modeling',[['tax','Purchase tax (%)'],['fee','Marketplace fee (%)'],['order_fee','Per-order fee ($)'],['return_reserve','Return/defect reserve (% of sale)'],['fresh_comps_days','Maximum sold-comp age (days)']])}<div class="panel"><h3>Evidence & monitoring</h3>${[['allow_estimates','Show estimate-only leads (not routed)'],['confirmed_only','Require confirmed accepted-price comps'],...(D.account?.owner?[['monitor','Enable website inventory and price monitoring (I have permission to automate this access)']]:[])].map(([k,l])=>`<label class="check"><input type="checkbox" name="${k}" ${s[k]?'checked':''}>${esc(l)}</label>`).join('')}<p class="muted">The source may restrict automated access. Review its terms before enabling; robots rules are checked. Default interval is 6 hours. Your cloud server scans even when your phone is locked.</p>${D.account?.owner?`<div class="fields">${field('interval_hours','Scan every (hours)',s.interval_hours,'number')}${field('comps_feed','Authorized HTTPS normalized CSV feed (optional)',s.comps_feed,'url','wide')}</div>`:'<p>Shared inventory monitoring is managed by the owner. Your trip settings and sold-price entries are private.</p>'}<p class="muted">Alternatively import an authorized CSV from Sold research. Optional bearer token via FLIPPER_FEED_TOKEN. No eBay password required.</p></div><button class="primary">Save settings &amp; rebuild plan</button></form>`}
 function monitor(){return `<div class="panel"><h2>Source health</h2><p>Last attempted scan: ${esc(D.last_scan||'Never')} · ${D.running?'In progress':'Idle'} · Watcher ${D.settings.monitor?'enabled':'disabled'}</p>${Object.entries(D.status).map(([y,s])=>`<div class="task"><div><strong>${esc(y)}</strong><div>${esc(s.state)}</div><small>${s.count} full-snapshot vehicles · last success ${esc(s.last_success||'never')} · ${s.new??0} newly observed · ${s.removed??0} removed</small></div>${link(D.sources[y],'Source')}</div>`).join('')}<p>${esc(D.pricing_status)}</p>${Object.entries(D.local_price_catalogs||{}).map(([y,c])=>`<p>${esc(y)}: ${c.mapped_rules} mapped rules · catalog checked ${esc(c.date)} · ${link(c.url,'Price reference')}</p>`).join('')}<p>${link(D.sources.directory,'Inventory directory')}${D.sources.pricing?' · '+link(D.sources.pricing,'Minnesota pricing'):''}</p><button onclick="download('flipper_snapshot.json',JSON.stringify(D,null,2),'application/json')">Export full snapshot JSON</button></div><div class="panel"><h2>Recent activity</h2>${D.log.map(l=>`<p><small>${esc(l.time)}</small><br>${esc(l.message)}</p>`).join('')||'<p class="muted">No scans yet.</p>'}</div>`}
 function bind(){bindRegion();document.querySelectorAll('[data-yard-more]').forEach(b=>b.onclick=()=>{const y=b.dataset.yardMore;const old=b.getBoundingClientRect().top;yardShown[y]=(yardShown[y]||yardBatch)+yardBatch;const at=window.scrollY;draw();const next=[...document.querySelectorAll('[data-yard-more]')].find(x=>x.dataset.yardMore===y);if(next&&next.getBoundingClientRect().top<old)window.scrollTo(0,at);});bindChecks(document);
- document.querySelectorAll('[data-quote-yard]').forEach(el=>el.ontoggle=()=>{if(el.open&&!el.dataset.n){el.dataset.n=yardBatch;renderQuotes(el)}});if(offline){document.querySelectorAll('[data-pick],#settingsForm input,#settingsForm select,#settingsForm button,#compForm input,#compForm select,#compForm button,#ledgerForm input,#ledgerForm button').forEach(e=>e.disabled=true)}for(let id of ['query','yard','evidence','sort','only','routeChoice']){let e=$(id);if(e)e.onchange=()=>{if(id==='query')q=e.value;if(id==='yard')yard=e.value;if(id==='evidence')evidence=e.value;if(id==='sort')sort=e.value;if(id==='only')only=e.checked;if(id==='routeChoice')planIdx=Number(e.value);draw()}}document.querySelectorAll('[data-tool]').forEach(e=>e.onchange=()=>{packed[e.dataset.tool]=e.checked;localStorage.setItem('flipper-tools-'+D.account.username,JSON.stringify(packed))});document.querySelectorAll('[data-pick]').forEach(e=>e.onchange=()=>post('pick',{id:e.dataset.pick,status:e.value}));for(let [id,path] of [['settingsForm','settings'],['compForm','comps'],['ledgerForm','ledger']]){let f=$(id);if(f)f.onsubmit=async ev=>{ev.preventDefault();let p=Object.fromEntries(new FormData(f));f.querySelectorAll('input[type=checkbox]').forEach(e=>p[e.name]=e.checked);if(path==='settings')planIdx=0;await post(path,p)}}}
+ document.querySelectorAll('[data-quote-yard]').forEach(el=>{const open=()=>{if(el.open&&!el.dataset.n){el.dataset.n=el.dataset.walk?10:yardBatch;renderQuotes(el)}};el.ontoggle=open;open()});if(offline){document.querySelectorAll('[data-pick],#settingsForm input,#settingsForm select,#settingsForm button,#compForm input,#compForm select,#compForm button,#ledgerForm input,#ledgerForm button').forEach(e=>e.disabled=true)}for(let id of ['query','yard','evidence','sort','only','routeChoice']){let e=$(id);if(e)e.onchange=()=>{if(id==='query')q=e.value;if(id==='yard')yard=e.value;if(id==='evidence')evidence=e.value;if(id==='sort')sort=e.value;if(id==='only')only=e.checked;if(id==='routeChoice')planIdx=Number(e.value);draw()}}document.querySelectorAll('[data-tool]').forEach(e=>e.onchange=()=>{packed[e.dataset.tool]=e.checked;localStorage.setItem('flipper-tools-'+D.account.username,JSON.stringify(packed))});document.querySelectorAll('[data-pick]').forEach(e=>e.onchange=()=>post('pick',{id:e.dataset.pick,status:e.value}));for(let [id,path] of [['settingsForm','settings'],['compForm','comps'],['ledgerForm','ledger']]){let f=$(id);if(f)f.onsubmit=async ev=>{ev.preventDefault();let p=Object.fromEntries(new FormData(f));f.querySelectorAll('input[type=checkbox]').forEach(e=>p[e.name]=e.checked);if(path==='settings')planIdx=0;await post(path,p)}}}
 async function importFile(){let f=$('csvFile').files[0];if(!f)return toast('Choose a CSV first');await post('comps',{csv:await f.text()})}function download(name,text,type){let file=new File([text],name,{type});function save(){let u=URL.createObjectURL(file),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),3000)}if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){navigator.share({files:[file],title:name}).catch(e=>{if(e.name!=='AbortError')save()})}else save()}function csvCell(x){let s=String(x??'');if(/^[=+@-]/.test(s)&&typeof x==='string')s="'"+s;return '"'+s.replace(/"/g,'""')+'"'}function downloadCSV(name,rows){if(!rows.length)return toast('Nothing to export');let keys=Object.keys(rows[0]);download(name,'\ufeff'+keys.map(csvCell).join(',')+'\r\n'+rows.map(r=>keys.map(k=>csvCell(r[k])).join(',')).join('\r\n'),'text/csv;charset=utf-8')}
 function exportPlan(format){let p=activePlan();if(format==='all')return downloadCSV('opportunities.csv',D.opportunities.map(flat));if(!p)return toast('No feasible plan');if(format==='csv')return downloadCSV('trip_tasks_'+D.plan.date+'.csv',p.stops.flatMap((s,i)=>s.parts.map((o,j)=>({stop:i+1,task:j+1,arrive:s.arrive,depart:s.depart,address:s.address,...flat(o)}))));let out=`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Flipper trip ${esc(D.plan.date)}</title><style>body{font:16px/1.5 system-ui;max-width:800px;margin:auto;padding:18px;color:#17251f}section{border:1px solid #ccc;border-radius:8px;padding:14px;margin:14px 0}h1,h2,h3{line-height:1.2}a{color:#12623a}input{width:20px;height:20px;vertical-align:middle}label{display:block;margin:8px 0}small{color:#555}article{border-top:1px solid #ddd;padding:12px 0;break-inside:avoid}@media print{button{display:none}section{break-inside:auto}}</style><h1>Used Parts Flipper · Trip pack</h1><p>${esc(D.plan.date)} · Generated ${esc(new Date().toLocaleString())}</p><p><b>Leave ${esc(p.depart)} · return ${esc(p.return)}</b> · ${link(p.url,'Open driving route')}</p><section><h2>Trip economics</h2><p>Inventory ${money(p.cost)} · resale ${money(p.revenue)} · modeled profit ${money(p.profit)} · risk-adjusted ${money(p.adjusted)}</p><p>Estimates, not guaranteed sales. Inventory sources: ${esc(Object.entries(D.status).map(([y,s])=>y+': '+s.state+' ('+(s.last_success||'no full scan')+')').join('; '))}. Confirm parts, hours, conditions and exact part numbers.</p></section><section><h2>Tool packing checklist</h2>${p.tools.map((t,i)=>`<label><input type="checkbox" data-k="tool${i}"> ${esc(t)}</label>`).join('')}</section>${p.stops.map((s,i)=>`<section><h2>Stop ${i+1} · ${esc(s.yard)}</h2><p>${esc(s.arrive)}–${esc(s.depart)} · ${esc(s.address)} · ${esc(s.phone)} · ${link(D.sources[s.yard],'Check inventory')}</p>${s.parts.map((o,j)=>`<article><label><input type="checkbox" data-k="task${i}-${j}"> <b>ROW ${esc(o.row)} · ${esc(o.vehicle)} · ${esc(o.part)}</b></label><small>${esc(o.color)} · VIN ${esc(o.vin)} · ${link(new URL(donorHref(o),location.origin).href,'Decode VIN & backup pulls')} · Added ${esc(o.added)}</small><p>Buy ${money(o.landed)} · target sale ${money(o.sale)} · net ${money(o.profit)} · ${esc(o.evidence)} (${o.count} comps) · ${o.minutes} min</p><p>${o.checkout_cap!=null?`<b>OEM:</b> ${esc(o.part_numbers.join(', '))} · <b>Max checkout:</b> ${money(o.checkout_cap)} incl. tax<br>`:''}<b>Where:</b> ${esc(o.location)}<br><b>Inspect:</b> ${esc(o.check)}<br><b>Tools:</b> ${esc(o.tools.join(', '))}</p><p>${link(o.sold_url,'eBay sold search')} ${o.comps.map(c=>link(c.url,money(c.price)+' '+c.sold_date+' '+c.status)).join(' · ')}</p></article>`).join('')}</section>`).join('')}<p><b>Safety:</b> no jacks/torches; avoid airbags/high-voltage parts. Verify exact fitment. Planned driving times are estimates.</p><button onclick="window.print()">Print / Save PDF</button><script>try{const key=${JSON.stringify('flipper-trip-'+D.account.username+'-'+D.plan.date+'-'+p.order.join('-'))};let saved=JSON.parse(localStorage.getItem(key)||'{}');document.querySelectorAll('[data-k]').forEach(e=>{e.checked=!!saved[e.dataset.k];e.onchange=()=>{saved[e.dataset.k]=e.checked;localStorage.setItem(key,JSON.stringify(saved))}})}catch(e){}<\/script></html>`;download('trip_pack_'+D.plan.date+'.html',out,'text/html;charset=utf-8')}
 function flat(o){return {yard:o.yard,row:o.row,vehicle:o.vehicle,vin:o.vin,color:o.color,added:o.added,part:o.part,rule_id:o.rule_id,oem_numbers:o.part_numbers?.join('; ')||'',priority:o.priority?'Inspect first':'',checkout_cap:o.checkout_cap??'',hold_reason:o.hold_reason||'',yard_cost:o.premium&&!o.price_known?'':o.cost,cost_with_tax:o.landed,sale_target:o.premium&&!o.market_verified?'':o.sale,ship_pack:o.shipping,fees:o.fees,reserve:o.reserve,modeled_profit:o.price_known===false||o.premium&&!o.market_verified?'':o.profit,roi:o.price_known===false||o.premium&&!o.market_verified?'':o.roi,price_source:o.price_source,evidence:o.evidence,usable_comps:o.count,latest_sale:o.latest,minutes:o.minutes,tools:o.tools.join('; '),where:o.location,inspection:o.check,sold_search:o.sold_url,field_status:o.picked}}

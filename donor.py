@@ -80,7 +80,7 @@ def report(state,anchor):
   matchrow['engine']=' '.join(profile.get(k,'') for k in ('engine','liters'))
  settings=state['settings']
  s={**settings,'max_age':100000,'trip_date':''}
- items=app.opportunities(s,{**state,'vehicles':[matchrow]},donor_lookup=True)
+ items=app.yard_list_opportunities(s,{**state,'vehicles':[matchrow]})
  chosen=next((o for o in items if o['rule_id']==anchor),None)
  candidates=[]
  for row in items:
@@ -88,7 +88,7 @@ def report(state,anchor):
    continue
   has_sale=bool(row['recent_sale'])
   # Never declare a profit if no usable sale or price supports it.
-  known=bool(has_sale and row['price_known'])
+  known=bool(has_sale and row['price_known'] and not row.get('walk_only') and not row.get('fit','').startswith('Verify'))
   if known and row['recent_sale']['price']<=row['cost']: continue
   available=row['sale']-row['shipping']-row['fees']-row['reserve']
   tentative_cap=max(0,math.floor((available-settings['minimum_profit'])*100)/100) if has_sale else None
@@ -104,6 +104,6 @@ def report(state,anchor):
  # Automatically found exact-number ideas can appear as watch leads even
  # before they are curated into the dedicated route/yard pricing rules.
  discoveries=[f for f in app.sweep_view({**state,'vehicles':[matchrow]},findings_only=True)['findings'] if f['matching_donors']]
- return {'vehicle':v,'profile':profile,'anchor':chosen,'backups':candidates[:18],'discoveries':discoveries[:8],
+ return {'vehicle':v,'profile':profile,'anchor':chosen,'backups':candidates,'discoveries':discoveries[:8],
         'source':VIN_URL+urlencode({'VIN':v['vin']}) if v['vin'] else v.get('source_url',app.YARDS[v['yard']]['url']),
-        'yard_status':state['status'].get(v['yard'],{}),'has_more':len(candidates)>18}
+        'yard_status':state['status'].get(v['yard'],{}),'has_more':False}

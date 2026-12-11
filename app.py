@@ -655,7 +655,7 @@ def record_yard_check(target,state,p):
   if yard not in settings['selected_yards']: raise ValueError('Switch to this part’s trip city first.')
   vehicles=[v for v in state['vehicles'] if v['yard']==yard and vehicle_key(v)==vin]
   donor_state={**state,'vehicles':vehicles}
-  rows=opportunities(yard_list_settings(settings),donor_state)
+  rows=yard_list_opportunities(settings,donor_state)
   # Preserve marking a part from a saved, dated timed route.
   if settings.get('trip_date') and not any(o['id']==key for o in rows):
    rows=opportunities(settings,donor_state)
@@ -866,6 +866,18 @@ def yard_list_settings(s):
  # age, drive time, duplicate limits and budget only constrain the timed route.
  return {**s,'max_age':100000,'trip_date':''}
 
+def yard_list_opportunities(s,state):
+ # The full walk list keeps specific donor matches that still need verification.
+ # Lifting evidence filters here does not lift them for priced picks or routes.
+ settings=yard_list_settings(s)
+ strict=opportunities(settings,state,donor_lookup=True)
+ known={o['id'] for o in strict}
+ broad={**settings,'confirmed_only':False,'allow_estimates':True}
+ for row in opportunities(broad,state,donor_lookup=True):
+  if row['id'] in known or row['local_only'] or row['rule_id']=='generic-manual': continue
+  strict.append({**row,'walk_only':True,'eligible':False,'priority':False})
+ return strict
+
 def valid_pick_id(state,key):
  if not isinstance(key,str) or len(key)>250: return False
  yard,sep,tail=key.partition('|')
@@ -873,47 +885,55 @@ def valid_pick_id(state,key):
  if not sep or not sep2: return False
  s=region_settings(state['settings'])
  scoped={**state,'vehicles':[v for v in state['vehicles'] if v['yard']==yard and vehicle_key(v)==vin]}
- if any(o['id']==key for o in opportunities(yard_list_settings(s),scoped)): return True
+ if any(o['id']==key for o in yard_list_opportunities(s,scoped)): return True
  return bool(s['trip_date']) and any(o['id']==key for o in opportunities(s,scoped))
 
 def yard_picklist(s,ops,status):
  day=now().date()
  result={}
- evidence={}
  for y in s['selected_yards']:
   feed=status.get(y,{})
   result[y]={'yard':y,'count':feed.get('count',0),'fresh':premium.timely(feed,now()),
-             'last_success':feed.get('last_success',''),'ids':[],'quote_ids':[],'types':0,
+             'last_success':feed.get('last_success',''),'ids':[],'quote_ids':[],'lead_ids':[],'types':0,
+             'priced_vehicles':0,'lead_vehicles':0,'walk_vehicles':0,
              'missing_cost':0,'thin_sales':0,'checked':0}
- groups={y:[] for y in result}; quotes={y:[] for y in result}
+ groups={y:[] for y in result}; quotes={y:[] for y in result}; leads={y:[] for y in result}
  for o in ops:
   y=o['yard']
   if y not in result or not result[y]['fresh'] or o['research_snapshot'] or o['local_only']: continue
-  if o.get('fit','').startswith('Verify'): continue
-  rule=o['rule_id']
-  if rule not in evidence:
-   evidence[rule]=[c for c in premium.usable_comps(o['comps'])
-      if c['status']=='confirmed' or not s['confirmed_only']]
-  comps=evidence[rule]
-  if not comps: continue
+  if o['rule_id']=='generic-manual': continue
   if o['yard_checked'] or o['picked'] in ('purchased','skip'):
    result[y]['checked']+=1; continue
-  latest=max(comps,key=lambda c:(c['sold_date'],c['status']=='confirmed',c['url']))
+  comps=[c for c in premium.usable_comps(o['comps']) if c['status']=='confirmed' or not s['confirmed_only']]
+  latest=max(comps,key=lambda c:(c['sold_date'],c['status']=='confirmed',c['url']),default=None)
+  if latest and o['price_known'] and (o['profit']<=0 or latest['price']<=o['cost']): continue
+  needs_fit=o.get('fit','').startswith('Verify')
+  within_60=sum(0<=age(c['sold_date'],day)<=60 for c in comps)
+  thin=bool(latest and o['price_known'] and o['profit']<15 and within_60<2)
+  if thin: result[y]['thin_sales']+=1
+  if not latest or needs_fit or thin or o.get('walk_only'):
+   reason=('Verify trim or option on this car' if needs_fit else
+           'Not enough recent sales for this small margin' if thin else
+           'No matching recent sale on file' if not latest else 'Verify exact fit and sale before buying')
+   o['walk_note']=reason
+   if s['confirmed_only'] and not latest: o['recent_sale']=None
+   leads[y].append((not bool(latest), not bool(o.get('part_numbers')),o.get('minutes',99),o['id']))
+   continue
   if not o['price_known']:
    result[y]['missing_cost']+=1
    quotes[y].append((latest['price'],o['id']))
    continue
-  if o['profit']<=0 or latest['price']<=o['cost']: continue
-  within_60=sum(0<=age(c['sold_date'],day)<=60 for c in comps)
-  # Accept small positive margins only with repeated recent sales.
-  if o['profit']<15 and within_60<2:
-   result[y]['thin_sales']+=1; continue
-  groups[y].append((round(latest['price']-o['cost'],2),o['profit'],o['score'],o['id'],rule))
+  groups[y].append((round(latest['price']-o['cost'],2),o['profit'],o['score'],o['id'],o['rule_id']))
  for y,rows in groups.items():
   ordered=sorted(rows,key=lambda r:(-r[0],-r[1],-r[2],r[3]))
   result[y]['ids']=[r[3] for r in ordered]
   result[y]['types']=len({r[4] for r in rows})
   result[y]['quote_ids']=[pid for price,pid in sorted(quotes[y],key=lambda r:(-r[0],r[1]))]
+  result[y]['lead_ids']=[r[3] for r in sorted(leads[y])]
+  donors=lambda ids:{key.rsplit('|',1)[0] for key in ids}
+  result[y]['priced_vehicles']=len(donors(result[y]['ids']))
+  result[y]['lead_vehicles']=len(donors(result[y]['lead_ids']))
+  result[y]['walk_vehicles']=len(donors(result[y]['ids']+result[y]['quote_ids']+result[y]['lead_ids']))
  return list(result.values())
 
 def trip_readiness(s,ops,status,route):
@@ -982,7 +1002,7 @@ def view(state=None):
   scoped={**state,'vehicles':vehicles}
   route_ops=opportunities(s,scoped)
   p=plan(s,route_ops)
-  ops=opportunities(yard_list_settings(s),scoped)
+  ops=yard_list_opportunities(s,scoped)
   by_id={o['id']:o for o in ops}
   route_eligible={o['id'] for o in route_ops if o['eligible']}
   for o in ops: o['route_eligible']=o['id'] in route_eligible

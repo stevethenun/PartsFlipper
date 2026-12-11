@@ -287,6 +287,7 @@ def initial_refresh_then_scheduler():
   if PUBLIC_URL=='https://parts-flipper.onrender.com':
    app.refresh(release_key='2026-12-06-day-plan-inventory')
    app.refresh(only_yards=list(app.TEXARKANA_YARDS),release_key='2026-12-10-texarkana')
+   app.refresh(only_yards=list(app.LEGACY_YARDS),release_key='2026-12-11-full-twin-cities-trip')
  except Exception:
   print('Day Plan initial refresh could not finish',flush=True)
  app.scheduler()
