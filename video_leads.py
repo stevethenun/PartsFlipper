@@ -45,11 +45,33 @@ def validate(rows,categories):
         result[(url,row['make'].upper(),row['model'].upper(),row['category'],(part_number or row['part']).upper(),start,end)]=row
     return list(result.values())
 
-def budget_jobs(exact, broad, budget):
+def budget_jobs(exact, broad, budget, inventory_first=False):
     """Reserve slots without letting a new channel replace independent searches."""
     video=[j for j in broad if j['kind']=='video']
     generic=[j for j in broad if j['kind']=='category']
-    lane_sizes=[round(budget*.4),max(1,budget//4)]
+    lane_sizes=[round(budget*.3),budget//10] if inventory_first else [round(budget*.4),max(1,budget//4)]
+    if inventory_first:
+        # Round-robin regions and categories instead of filling the batch
+        # with the largest yard or the same type of part on different cars.
+        buckets={}
+        for job in generic:
+            region=tuple(job.get('yards',[]))
+            category=job.get('label','').split(' · ',1)[0]
+            buckets.setdefault((region,category),[]).append(job)
+        generic=[]
+        regions={}
+        for region,category in buckets:
+            regions.setdefault(region,[]).append(iter(buckets[region,category]))
+        def interleave(iters):
+            while iters:
+                alive=[]
+                for it in iters:
+                    try: item=next(it)
+                    except StopIteration: continue
+                    alive.append(it)
+                    yield item
+                iters=alive
+        generic=list(interleave([interleave(groups) for groups in regions.values()]))
     if len(video)>lane_sizes[1]:
         # A creator can’t take over the whole lane when other sources match.
         ordered=[]; deferred=[]; per_creator={}

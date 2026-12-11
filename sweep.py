@@ -35,6 +35,25 @@ CATEGORIES=(
  ('drive-switches','transfer case switch four wheel drive control OEM used','Drivetrain controls: application, connector and calibration'),
  ('door-motors','window regulator motor door lock latch actuator OEM used','Window and lock motors: door, side, one-touch options'),
  ('storage','glovebox latch cargo organizer rear cubby console pocket OEM used','Storage trim: color, tabs and complete insert'),
+ ('wiper-linkage','windshield wiper motor transmission linkage OEM used','Front vs rear, motor only vs complete linkage'),
+ ('pedals','adjustable accelerator pedal assembly OEM used','Exact sensor connector and drivetrain application'),
+ ('fuse-boxes','underhood fuse relay box junction block OEM used -cover','Match full assembly, suffix and options'),
+ ('sensors','parking sensor blind spot radar OEM used','Position, pairing and calibration; avoid damaged units'),
+ ('shifters','automatic gear selector shifter assembly OEM used','Trim and transmission, exact revision'),
+ ('transfer-actuators','transfer case shift motor actuator OEM used','Transfer case model and connector'),
+ ('four-wheel-hubs','manual locking hub OEM used','Match axle, spline and quantity'),
+ ('door-hardware','exterior door handle keyless OEM used','Door position, smart key and finish'),
+ ('small-glass','quarter window vent glass OEM used','Door count, tint, side and glass shipping'),
+ ('hvac-motors','blower motor HVAC actuator OEM used','Motor vs controller; match plug and exact number'),
+ ('rear-glass-hardware','liftgate glass hinges release OEM used','Separate lift glass vs full hatch hardware'),
+ ('hatch-trim','tailgate handle camera trim OEM used','Trim color, camera and latch configuration'),
+ ('truck-bed','bed rail cap cargo tie down stake pocket OEM used','Cab/bed length, side and whether singles or sets'),
+ ('bumper-trim','bumper tow hook cover fog bezel OEM used','Paint, side and bumper package'),
+ ('convertible-trim','convertible wind deflector windscreen OEM used','Check mounting hardware and model generation'),
+ ('interior-handles','interior door pull handle grab handle OEM used','Color, door side and fasteners'),
+ ('seat-trim','seat adjustment knob hinge cover trim OEM used','Color, seat style and split'),
+ ('emissions-sensors','EVAP leak detection pump OEM used','Match emissions certification, exact number and connector'),
+
 )
 VIN=re.compile(r'[A-HJ-NPR-Z0-9]{17}')
 CODE=re.compile(r'[a-z0-9-]{5,70}')
@@ -42,8 +61,8 @@ PN=re.compile(r'(?=.*\d)[A-Z0-9][A-Z0-9. -]{4,29}')
 LABELS={'ABS PUMP','HEADLAMP HID','HEADLAMP','TAILLIGHT','AMPLIFIER/EQUALIZER','RADIO-CD PLAYER',
  'ELECT MODULE OTHER THAN ECM','ECM','CONSOLE (ANY)','BEZEL','CONSOLE LID','CARGO COVER','MIRROR OUTSIDE',
  'SWITCH, MISC.','CLUSTER','HEATER CONTROL','WINDOW SWITCH','HUB CAP','WHEEL CENTER CAP','WIPER MOTOR','WINDOW MOTOR','WINDOW REGULATOR'}
-MAX_DISCOVERIES=120
-MAX_OBSERVATIONS=800
+MAX_DISCOVERIES=500
+MAX_OBSERVATIONS=2400
 
 def norm(v):
  return ' '.join(re.findall(r'[A-Z0-9]+',str(v).upper()))
@@ -278,7 +297,7 @@ def matches_discovery(v,r):
 def matches_family(f,year,r):
  if not f or not r['year_start']<=year<=r['year_end']: return False
  make,model=f
- if make and make!=r['make']: return False
+ if make!=r['make']: return False
  # Require a whole model family, not a substring (RX vs a different RX model).
  model_key=''.join(model.split())
  target_key=''.join(r['model'].split())

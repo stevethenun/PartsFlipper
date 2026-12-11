@@ -16,7 +16,7 @@ class SweepTest(unittest.TestCase):
   counts,exact,broad=sweep.rollup([V,other,unrelated,stale],rules,[],{}, {},DATE,30,match)
   self.assertEqual(counts['donors'],3)
   self.assertEqual(counts['families'],2)
-  self.assertEqual(counts['category_searches'],48)
+  self.assertEqual(counts['category_searches'],2*len(sweep.CATEGORIES))
   self.assertTrue(any(j['count']==2 and 'HYBRID' in j['query'] for j in broad))
   self.assertFalse(any('JTEEW' in j['query'] for j in broad))
   self.assertEqual(exact[0]['count'],2)

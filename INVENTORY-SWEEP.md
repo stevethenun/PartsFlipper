@@ -1,16 +1,16 @@
 # Yard sweep: original research from the cars actually listed
 
-**Yard sweep** builds its queue from VIN-bearing inventory rows in your selected
-yards and donor age window. It's a queue, not a claim that every eBay result has
+**Yard sweep** builds its queue from actual inventory rows in your selected yards,
+including stable row-based yard references when VINs aren't published. It's a queue, not a claim that every eBay result has
 been searched. A make/model/model-year and search phrase are grouped to avoid
 researching a dozen similar cars separately. Existing watch rules get a known
-part lane; the discovery lane covers 24 component categories, from ABS and
+part lane; the discovery lane covers 42 component categories, from ABS and
 option-specific lighting to roof consoles, wheel caps and interior trim.
 
 The first live pass (December 6) loaded 2,751 unique usable inventory rows from
 East Bethel (220), Rosemount (242), Pick Your Part Memphis (1,033), and
 Pull-A-Part Memphis (1,256). There were 1,794 within the CLI's 45-day window.
-The app's display follows each account's donor-age setting. Duplicate VIN rows
+The full yard list and default CLI queue use the complete current snapshot. Duplicate VIN rows
 are not duplicate cars. A yard lists vehicles, not which parts are still there.
 
 ## Morning research instructions
@@ -18,12 +18,14 @@ are not duplicate cars. A yard lists vehicles, not which parts are still there.
 From a current checkout, an isolated read-only queue:
 
 ```sh
-FLIPPER_DATA_DIR="$(mktemp -d)" python morning_sweep.py --live --city all --age 45 --budget 96 > /tmp/parts-sweep.json
+FLIPPER_DATA_DIR="$(mktemp -d)" python morning_sweep.py --live --city all --budget 120 > /tmp/parts-sweep.json
 ```
 
 Existing online inventory rules and source protections are respected. The
 script fetches yard snapshots/prices and this project's public evidence files;
-it **does not** scrape eBay or YouTube. A source outage is reported, and any
+it **does not** scrape eBay or YouTube. Family/category search possibilities are counted separately from searches actually checked.
+Without a permitted bulk sold-results feed, the queue does not auto-verify thousands of searches.
+A source outage is reported, and any
 fallback rows are not marked newly checked. Query lanes are rotation-ranked
 and clearly distinguished from actual researched outcomes. Launch a paid-data
 integration only after permission and an approved feed; none is required for
@@ -40,9 +42,14 @@ the existing evidence workflow.
   fees, shipping/packaging and returns all reduce modeled profit. The tool
   uses lower observations and a return reserve; don't extrapolate demand
   percentages from a few indexed pages.
-- Same-car discoveries also show in **Decode VIN & backup pulls** where the
-  model/year matches. These new leads don't move automatically into a route;
-  established rules retain their existing requirements.
+- New exact-number discoveries can appear in the **Daily Trip** and in **VIN
+  backup pulls** when the make/model/year is documented, the actual part has
+  at least two distinct recent sold records, and the donor inventory is fresh.
+  A catalog fit does not confirm the part is installed; check the option and
+  number. Without a documented same-yard base and core, or an exact local
+  quote, the result stays quote-only. Set/pair prices require a set/pair quote.
+  Discoveries do not automatically enter timed routes. The existing checked
+  part and missing car controls apply.
 
 Update existing exact rules in `daily_sold_comps.csv` on branch **sold-data**.
 New discoveries, catalog observations and coverage go to
@@ -81,8 +88,8 @@ the public source, optional observed OEM label and an option/fitment check.
 Video revenue, onscreen prices and creator estimates are not sold comps.
 
 The queue matches leads against in-window yard inventory, merges repeat source
-mentions, rotates checked queries, and reserves approximately one quarter of a
-full research batch for matched video leads when there are enough candidates.
+mentions, rotates checked queries, and reserves up to one tenth of a
+full research batch after independent inventory candidates for matched video leads when there are enough candidates.
 The app shows them under **Yard Sweep → Video leads**. Only independently
 verified, compatible item-level sold listings belong in the pricing feeds.
 Use `--video-input` with a local JSON array for newly found public clips, and

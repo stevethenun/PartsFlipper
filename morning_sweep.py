@@ -18,7 +18,7 @@ def main():
  parser=argparse.ArgumentParser()
  parser.add_argument('--live',action='store_true',help='Read complete public yard snapshots through the existing source checks.')
  parser.add_argument('--city',choices=['all',*app.TRIP_CITIES],default='all')
- parser.add_argument('--age',type=int,default=45,choices=range(1,121),metavar='1..120')
+ parser.add_argument('--age',type=int,default=100000,choices=range(1,100001),metavar='DAYS',help='Defaults to every car in the yard snapshot.')
  parser.add_argument('--budget',type=int,default=60,choices=range(4,241),metavar='4..240')
  parser.add_argument('--video-input',type=Path,help='Add validated public video leads found this run from a local JSON array.')
  parser.add_argument('--video-plan',action='store_true',help='Print rotating public-video searches without running yard scans.')
@@ -71,7 +71,7 @@ def main():
  market=app.with_video_seeds(market)
  if fresh: market={**market,'video_leads':fresh+market['video_leads']}
  counts,exact,discovery=sweep.rollup(vehicles,app.RULES,state['comps'],state['status'],market,app.now().date(),args.age,match)
- jobs=video_leads.budget_jobs(exact,discovery,args.budget)
+ jobs=video_leads.budget_jobs(exact,discovery,args.budget,inventory_first=True)
  for row in jobs: row['sold_url']=sweep.sold_url(row['query'])
  normalized_prices={}
  for y in yards:

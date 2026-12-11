@@ -699,6 +699,7 @@ def opportunities(s, state=None, donor_lookup=False):
    stale=not premium.timely(state['status'].get(v['yard'],{}),now()) or v.get('research_snapshot',False)
    result.append(dict(id=ident,rule_id=r['id'],yard=v['yard'],vehicle=f"{v['year']} {v['model']}",vin=v['vin'],inventory_ref=v.get('inventory_ref',''),row=v['row'],color=v['color'],added=v['added'],age=days,part=r['part'],cost=cost,landed=round(landed,2),sale=sale,shipping=r['shipping'],fees=round(fee,2),reserve=round(reserve,2),profit=profit,roi=roi,score=score,minutes=r['minutes'],tools=r['tools'],location=r['location'],check=r['check'],evidence=evidence,comps=sorted(comps,key=lambda x:x['sold_date'],reverse=True),confirmed=len(confirmed),count=len(usable),latest=max((c['sold_date'] for c in usable),default=''),sold_url=sold_link(query),picked=picked,local_only=r.get('local_only',False),research_snapshot=stale,inventory_source=v.get('source',''),source_url=v.get('source_url',YARDS[v['yard']]['url']),catalog_price=reference if local is None else None,official_price_url=YARDS[v['yard']].get('pricing',PRICE_URL),price_source='User-entered local price' if local is not None else ('Refreshed Minnesota label' if r['pricekey'] in state['prices'] else 'Minnesota baseline / verify checkout') if legacy else (('Published catalog: '+reference['label']+' (checked '+reference['date']+'; core included, confirm fees)') if reference is not None else 'UNKNOWN local price — Minnesota fallback, research only'),price_known=price_known,eligible=bool(usable) and price_known and not r.get('local_only') and not stale and profit>=s['minimum_profit'] and roi>=s['minimum_roi'] and picked not in ('purchased','skip')))
  result.extend(premium_opportunities(s,state,day,donor_lookup))
+ result.extend(discovery_opportunities(s,state,day,result))
  for o in result:
   o['yard_checked']=yard_check_blocks(state,o)
   if o['yard_checked']: o['eligible']=False; o['priority']=False
@@ -706,6 +707,61 @@ def opportunities(s, state=None, donor_lookup=False):
   o['recent_sale']=with_sale_photo(max(usable,key=lambda c:(c['sold_date'],c['status']=='confirmed',c['url']),default=None))
   o['recent_sales_count']=len(usable)
  return sorted(result,key=lambda x:(x.get('priority',False),x.get('market_verified',bool(x['count'])),x['profit'],x['score']),reverse=True)
+
+def discovery_opportunities(s,state,day,existing):
+ """Promote documented OEM matches, never a raw video or research queue hit."""
+ result=[]
+ occupied={}
+ for o in existing:
+  donor=(o['yard'],vehicle_key(o))
+  for number in o.get('part_numbers',[]):
+   occupied.setdefault(donor,set()).add(''.join(sweep.norm(number).split()))
+ market=state.get('sweep_market',{})
+ for r in sorted(market.get('discoveries',[]),key=lambda r:r['id']):
+  # Fill these from an independently checked fitment source and exact sold items.
+  if not r['fitment_url']: continue
+  comps=[c for c in r['sales'] if 0<=age(c['sold_date'],day)<=s['fresh_comps_days']
+         and (not s['confirmed_only'] or c['status']=='confirmed')]
+  m=premium.market(comps,r['shipping'],s,10,0)
+  if not m or m['repeats']<2: continue
+  pn=''.join(sweep.norm(r['part_number']).split())
+  for v in state['vehicles']:
+   days=age(v['added'],day); y=v['yard']
+   if y not in s['selected_yards'] or not 0<=days<=s['max_age'] or not sweep.matches_discovery(v,r): continue
+   if not valid_vehicle_key(vehicle_key(v)): continue
+   numbers=occupied.setdefault((y,vehicle_key(v)),set())
+   if pn in numbers: continue
+   numbers.add(pn)
+   label=r['yard_label']
+   local=yard_option(s,y)['prices'].get(label)
+   pair=market.get('yard_prices',{}).get(y,{}).get(label) if label else None
+   # Only use the same yard's published tier, with an explicit base and core.
+   # Do not multiply a per-item price into a set or guess the core charge.
+   if pair and (pair[1] is None or re.search(r'\b(?:SET|PAIR|[2-9][ -]?PIECE)\b',r['part'].upper())): pair=None
+   cost=local if local is not None else (sum(pair) if pair else None)
+   tax_included=local is None and bool(LOCAL_CATALOGS.get(y,{}).get('tax_included'))
+   landed=round(cost*(1 if tax_included else 1+s['tax']/100),2) if cost is not None else 0
+   profit=round(m['available']-landed,2) if cost is not None else 0
+   roi=round(100*profit/landed,1) if landed else 0
+   stale=not premium.timely(state['status'].get(y,{}),now()) or v.get('research_snapshot',False)
+   ident=y+'|'+vehicle_key(v)+'|'+r['id']
+   picked=state['picks'].get(ident,'')
+   result.append(dict(id=ident,rule_id=r['id'],yard=y,vehicle=f"{v['year']} {v['model']}",
+    vin=v['vin'],inventory_ref=v.get('inventory_ref',''),row=v['row'],color=v['color'],added=v['added'],
+    age=days,part=r['part'],cost=cost or 0,landed=landed,sale=m['sale'],shipping=r['shipping'],
+    fees=m['fees'],reserve=m['reserve'],profit=profit,roi=roi,score=profit/(1+r['minutes']/90),
+    minutes=r['minutes'],tools=['Flashlight','Phone for OEM label','Check fasteners before pulling'],
+    location='Check exact OEM label on this donor',check=r['verify'],evidence=m['evidence'],
+    comps=m['comps'],confirmed=m['confirmed'],count=m['repeats'],latest=max(c['sold_date'] for c in m['comps']),
+    sold_url=sweep.sold_url(r['part_number']+' OEM used'),picked=picked,local_only=False,
+    research_snapshot=stale,inventory_source=v.get('source',''),source_url=v.get('source_url',YARDS[y]['url']),
+    catalog_price=None,official_price_url=YARDS[y].get('pricing',PRICE_URL),
+    price_source='User-entered local price' if local is not None else 'Yard catalog • '+label if pair else 'Get a quote for the exact part',
+    price_known=cost is not None,eligible=False,priority=False,market_verified=True,part_numbers=[r['part_number']],
+    fit='Catalog match • confirm option and OEM label at the car',technical_source=r['fitment_url']))
+ # Newly discovered parts can appear in the full list and VIN backups, but the
+ # automated timed route needs reviewed tools, duration and removal procedure.
+ return result
 
 def premium_watchlist(s,state,day,donor_lookup=False):
  result=[]
