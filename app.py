@@ -6,6 +6,7 @@ import premium
 import sweep
 import vehicle_first
 import search_terms
+import market_feed
 import phone_sales
 import research_list
 from html.parser import HTMLParser
@@ -589,6 +590,10 @@ COMP_LOCK=threading.Lock()
 COMP_TTL=600
 DAILY_COMP_FEED='https://raw.githubusercontent.com/stevethenun/PartsFlipper/sold-data/daily_sold_comps.csv'
 SWEEP_FEED='https://raw.githubusercontent.com/stevethenun/PartsFlipper/sold-data/sweep_market.json'
+# Researched sold prices for any OEM number or model generation (format in market_feed.py).
+MARKET_FEED='https://raw.githubusercontent.com/stevethenun/PartsFlipper/sold-data/market_sales.csv'
+# GitHub feed files are small and never touch eBay, so check them hourly.
+FEED_INTERVAL=3600
 SWEEP_CREATOR_LEADS=load(ROOT/'sweep_creators.json')
 VIDEO_SEEDS=sweep.video_leads.validate(load(ROOT/'video_leads_seed.json'),{c[0] for c in sweep.CATEGORIES})
 
@@ -598,6 +603,16 @@ def with_video_seeds(market):
 STATE.setdefault('sweep_market',sweep.feed((ROOT/'sweep_market_seed.json').read_text(encoding='utf-8'),now().date()))
 
 STATE.setdefault('comp_refresh',{'attempt':'','success':'','state':'Not checked','rows':0})
+STATE.setdefault('feed_market',{})
+
+def refresh_market_feed():
+ # A missing or unreadable research file keeps the last good one.
+ try: result=market_feed.parse(fetch(MARKET_FEED,robots=False),now().date(),ebay_item_id)
+ except Exception: return 0
+ with LOCK:
+  if result['accepted']: STATE['feed_market']=result['market']
+  STATE['comp_refresh'].update(market_success=now().isoformat(),market_rows=result['accepted'],market_rejected=result['rejected']); save()
+ return result['accepted']
 def refresh_sweep():
  try:
   result=sweep.feed(fetch(SWEEP_FEED,robots=False),now().date())
@@ -627,6 +642,7 @@ def refresh_comps():
     count+=daily_rows
     with LOCK:
      STATE['comp_refresh'].update(daily_success=now().isoformat(),daily_rows=daily_rows); save()
+    count+=refresh_market_feed()
    if inbox.exists(): count+=import_comps(inbox.read_text(encoding='utf-8-sig'))
    if opts['comps_feed']:
     headers={}; token=os.getenv('FLIPPER_FEED_TOKEN')
@@ -705,7 +721,7 @@ def scheduler():
     due={y for y in SUBSCRIPTIONS() if y in YARDS and (not STATE['scan_attempts'].get(y) or (now()-dt.datetime.fromisoformat(STATE['scan_attempts'][y])).total_seconds()>=cutoff)} if opts['monitor'] else set()
     comp_stamp=STATE.get('comp_refresh',{}).get('attempt')
     feed_due=(bool(DAILY_COMP_FEED or opts['comps_feed']) or (DATA/'sold_comps.csv').exists()) and (
-     not comp_stamp or (now()-dt.datetime.fromisoformat(comp_stamp)).total_seconds()>=cutoff)
+     not comp_stamp or (now()-dt.datetime.fromisoformat(comp_stamp)).total_seconds()>=min(cutoff,FEED_INTERVAL))
    if due: refresh(due)
    if feed_due: request_comp_refresh()
   except Exception as e: log('Scheduler: '+str(e))

@@ -168,7 +168,7 @@ def market_rows(state, rules):
     for r in state.get('sweep_market',{}).get('discoveries',[]):
         if r.get('fitment_url') and r.get('part_number'):
             result[market_key({**r,'part_numbers':[r['part_number']]})].extend(r.get('sales',[]))
-    for source in (state.get('vehicle_market',{}),state.get('phone_market',{})):
+    for source in (state.get('vehicle_market',{}),state.get('phone_market',{}),state.get('feed_market',{})):
         for k,r in source.items():
             result[k].extend(r.get('sales',[]))
     return result

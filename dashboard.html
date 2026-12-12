@@ -38,8 +38,11 @@ function drawCompStatus(){
  const daily=c.daily_success
    ?'Last daily file import: '+new Date(c.daily_success).toLocaleString()+(c.daily_rows!=null?' · '+Number(c.daily_rows).toLocaleString()+' rows':'')
    :'No successful daily file import has been recorded yet.';
+ const researched=c.market_success
+   ?'Researched sold prices: '+Number(c.market_rows||0).toLocaleString()+' sales · checked '+new Date(c.market_success).toLocaleString()
+   :'Researched sold-price file: not published yet.';
  $('compStatus').innerHTML=`<div class="row spread"><div><div class="eyebrow">Sold price evidence</div><strong>${esc(status)}</strong>
- <div class="muted">${n} saved comps</div><div class="muted">${esc(daily)}</div>
+ <div class="muted">${n} saved comps</div><div class="muted">${esc(daily)}</div><div class="muted">${esc(researched)}</div>
  ${c.attempt?`<div class="muted">Last refresh attempt: ${esc(new Date(c.attempt).toLocaleString())}</div>`:''}</div>
  <button onclick="go('Research')">Research comps</button></div><p class="muted">${c.configured?'Daily morning research is stored in GitHub. The background refresh loads that file; saved results remain available.':'Automatic eBay sold data requires an authorized feed. Saved sales and estimates are not a live market scan.'}</p>`;
 }
