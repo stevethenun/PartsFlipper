@@ -30,11 +30,12 @@ class VehicleFirstTest(unittest.TestCase):
         return vf.Pipeline(self.state,app.region_settings(self.state['settings']),app)
     def donor(self):
         return self.pipe().donor(self.yard,self.v['vin'])
-    def test_no_rule_has_full_candidate_list_and_no_manual_filler(self):
+    def test_no_rule_has_filtered_candidates_and_no_manual_filler(self):
         self.state['vehicles'][0]['model']='Corolla'
         parts=self.donor()['parts']
         self.assertGreaterEqual(len(vf.PARTS),100)
-        self.assertGreaterEqual(len(parts),100)
+        self.assertGreater(len(parts),0)
+        self.assertLess(len(parts),len(vf.PARTS))
         self.assertTrue(all(p['gross'] is None for p in parts))
         self.assertFalse(any(p['rule_id']=='generic-manual' for p in parts))
     def test_median_distinct_window_and_core(self):
@@ -48,11 +49,9 @@ class VehicleFirstTest(unittest.TestCase):
         self.assertEqual(next(x for x in self.donor()['parts'] if x['rule_id']=='obs-cup')['tier'],'quote')
         self.assertIsNone(self.pipe().summary()[0]['cars'][0]['gross'])
     def test_assembly_total_does_not_double_count(self):
-        pipe=self.pipe()
         part={'count':2,'gross':30,'tier':'priced','slot':'test-radio','checked':False,'family_key':'a'}
-        with patch.object(pipe,'listed',return_value=[part,{**part,'gross':40,'family_key':'b'},{**part,'tier':'inspect','gross':100,'family_key':'c'}]):
-            card=pipe.summary()[0]['cars'][0]
-        self.assertEqual((card['gross'],card['conditional']),(40,0))
+        total=vf.totals([part,{**part,'gross':40,'family_key':'b'},{**part,'tier':'inspect','gross':100,'family_key':'c'}])
+        self.assertEqual((total['gross'],total['conditional']),(40,None))
     def test_checked_status_and_undo(self):
         candidate=next(p for p in self.donor()['parts'] if p['rule_id']=='vf-alternator')
         for result in ('part_found','part_gone','car_gone'):

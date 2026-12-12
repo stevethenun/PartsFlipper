@@ -1,9 +1,11 @@
 """Used Parts Flipper — multi-user nationwide sourcing engine. Python 3.10+, no dependencies."""
 import itertools, copy, argparse, csv, gzip, hashlib, datetime as dt, io, json, math, os, re, statistics, threading, time
 from pathlib import Path
+from functools import lru_cache
 import premium
 import sweep
 import vehicle_first
+import phone_sales
 from html.parser import HTMLParser
 from urllib.request import Request, urlopen
 from urllib.parse import urlencode, urlparse
@@ -672,6 +674,7 @@ def refresh(only_yards=None, manual=False, release_key=None):
     log(f'Updated {len(prices)} catalog prices')
    except LookupError: pass
    except Exception as e: log('Pricing refresh: '+str(e))
+   request_vehicle_profiles()
   else: log('Inventory monitoring disabled in settings; no website requests')
   request_comp_refresh()
  finally: RUNNING=False; SCAN.release()
@@ -690,11 +693,15 @@ def scheduler():
   except Exception as e: log('Scheduler: '+str(e))
   time.sleep(20)
 
+@lru_cache(maxsize=512)
+def legacy_model_pattern(model):
+ return re.compile(r'(?<![A-Z0-9])(?:'+ '|'.join(re.escape(m) for m in model.split('|')) + r')(?![A-Z0-9])')
+
 def match(v,r):
  if not r['years'][0]<=v['year']<=r['years'][1]: return False
  if r['model']=='*': return True
  text=' '.join([v.get('make',''),v['model'],v.get('_decoded_identity','')]).upper()
- return any(re.search(r'(?<![A-Z0-9])'+re.escape(m)+r'(?![A-Z0-9])',text) for m in r['model'].split('|'))
+ return bool(legacy_model_pattern(r['model']).search(text))
 
 def sold_link(q): return 'https://www.ebay.com/sch/i.html?'+urlencode({'_nkw':q,'LH_Sold':1,'LH_Complete':1,'_sop':13})
 def age(date,day): return (day-dt.date.fromisoformat(date)).days
@@ -948,6 +955,7 @@ def yard_list_opportunities(s,state):
  # Lifting evidence filters here does not lift them for priced picks or routes.
  settings=yard_list_settings(s)
  strict=opportunities(settings,state,donor_lookup=True)
+ if not settings['confirmed_only'] and settings['allow_estimates']: return strict
  known={o['id'] for o in strict}
  broad={**settings,'confirmed_only':False,'allow_estimates':True}
  for row in opportunities(broad,state,donor_lookup=True):
@@ -1069,6 +1077,32 @@ def day_market(s,state,ops,route,status):
          'highlights':highlights,'watch_ids':selected_watches,
          'discoveries':discoveries[:6],'market_checked':market['market_checked'],
          'market_jobs':market['completed_jobs'],'yards':yards,'unverified_yards':unverified}
+
+VIN_PROFILE_LOCK=threading.Lock()
+
+def request_vehicle_profiles():
+ # Piggyback on an authorized inventory refresh, not a page load or a new
+ # scheduler. At most 300 missing/outdated VINs, six official batch calls.
+ if VIN_PROFILE_LOCK.locked(): return
+ def worker():
+  if not VIN_PROFILE_LOCK.acquire(blocking=False): return
+  try:
+   import vehicle_profiles
+   path=DATA/'vehicle_profiles.json'
+   with LOCK:
+    rows=list(STATE['vehicles'])
+    live={v.get('vin') for v in rows if v.get('vin')}
+   previous=load(path) if path.exists() else {}
+   cached={v:item for v,item in previous.items() if v in live}
+   enriched,errors=vehicle_profiles.enrich(rows,cached,limit=300)
+   if enriched!=previous:
+    stage=path.with_suffix('.worker.tmp')
+    stage.write_text(json.dumps(enriched),encoding='utf-8');stage.replace(path)
+   if errors: log(f'VIN profile check incomplete ({len(errors)} batch errors); existing profiles kept')
+  except (OSError,ValueError,TypeError,AttributeError) as e:
+   log('VIN profile refresh did not finish; saved cache retained: '+str(e)[:180])
+  finally: VIN_PROFILE_LOCK.release()
+ threading.Thread(target=worker,daemon=True).start()
 
 def vehicle_pipeline(state,settings=None):
  # New local research/identity data are read from persistent files, no sold
@@ -1221,6 +1255,17 @@ class Handler(BaseHTTPRequestHandler):
     else:
      r=normalize_comp(p); output=io.StringIO(); w=csv.DictWriter(output,fieldnames=list(r)); w.writeheader(); w.writerow(r); count=import_comps(output.getvalue())
     log(f'Imported {count} sold comparable(s)')
+   elif path=='/api/vehicle-sales':
+    with LOCK:
+     prior={field:STATE.get(field,{}) for field in ('phone_market','phone_market_links','phone_fit')}
+     updated=prior.copy()
+     count=phone_sales.save(updated,STATE,p,__import__(__name__))
+     STATE.update(updated)
+     try: save()
+     except OSError:
+      STATE.update(prior)
+      raise
+    return self.send({'ok':True,'count':count})
    elif path=='/api/yard-check':
     with LOCK:
      updated={'yard_checks':STATE.get('yard_checks',{})}

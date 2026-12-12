@@ -22,7 +22,7 @@ def compare(snapshot,state,as_of=None):
             old=[o for o in old if o['rule_id']!='generic-manual' and not o['local_only']]
             old_ui={y['yard']:y for y in app.yard_picklist(replay,old,state['status'])}
             pipeline=vf.Pipeline(state,replay,app)
-            new={y['yard']:y for y in pipeline.summary()}
+            new={y['yard']:y for y in pipeline.summary(analyze=True)}
             for y in c['yards']:
                 original=[o for o in old if o['yard']==y]
                 ui=old_ui[y]; after=new[y]

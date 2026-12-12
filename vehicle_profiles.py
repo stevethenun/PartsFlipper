@@ -14,7 +14,7 @@ VIN=re.compile(r'[A-HJ-NPR-Z0-9]{17}')
 FIELDS={'Make':'make','Model':'model','ModelYear':'year','Trim':'trim','Series':'series',
         'DriveType':'drive','BodyClass':'body','EngineModel':'engine','DisplacementL':'liters',
         'FuelTypePrimary':'fuel','ElectrificationLevel':'electrification','Doors':'doors',
-        'TransmissionStyle':'transmission'}
+        'TransmissionStyle':'transmission','Turbo':'turbo','ABS':'abs','SteeringType':'steering_type'}
 
 def decode_chunk(chunk):
     data=urlencode({'format':'json','data':';'.join(f'{v},{y}' for v,y in chunk)}).encode()
@@ -33,14 +33,14 @@ def decode_chunk(chunk):
             continue
         result={dest:str(row.get(src) or '').strip()[:120] for src,dest in FIELDS.items()}
         result={k:v for k,v in result.items() if v and v.casefold() not in ('not applicable','not available','n/a')}
-        out[vin]={**result,'partial':str(row.get('ErrorCode','')).strip()!='0','checked':today}
+        out[vin]={**result,'partial':str(row.get('ErrorCode','')).strip()!='0','checked':today,'schema':2}
     return out
 
 def enrich(rows,prior=None,limit=None):
     profiles=dict(prior or {})
     cutoff=(date.today()-timedelta(days=30)).isoformat()
     cars={v['vin']:v['year'] for v in rows if VIN.fullmatch(v.get('vin','')) and
-          profiles.get(v['vin'],{}).get('checked','')<cutoff}
+          (profiles.get(v['vin'],{}).get('checked','')<cutoff or profiles.get(v['vin'],{}).get('schema')!=2)}
     keys=list(cars.items())[:limit]
     errors=[]
     for i in range(0,len(keys),50):

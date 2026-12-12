@@ -20,6 +20,15 @@
 .pull-photo{flex:0 0 auto;width:clamp(69px,19vw,110px);text-decoration:none;text-align:center}.pull-photo img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:contain;background:#edf0ed;border:1px solid var(--border);border-radius:9px}.pull-photo small{font-size:.72rem;color:var(--muted)}
 .pull-meta{color:var(--muted);font-size:.9rem}.trip-extra{margin:.55rem 0}.trip-extra summary,.pull-card summary{cursor:pointer}
 .more-menu{display:flex;flex-wrap:wrap;gap:.45rem}.checked-row{display:flex;flex-wrap:wrap;gap:.6rem;justify-content:space-between;align-items:center;border-top:1px solid var(--border);padding:.75rem 0}
+
+.vf-market-actions{display:flex;align-items:center;flex-wrap:wrap;gap:.6rem;margin:.55rem 0}.vf-market-actions button{min-height:44px}
+.vf-sales-form{margin:.55rem 0;padding:.65rem;border:1px solid var(--border);border-radius:9px}
+.vf-sales-form fieldset{padding:.5rem;margin:.5rem 0;border:1px solid var(--border);border-radius:8px;min-width:0}
+.vf-sales-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:.4rem}
+.vf-sales-fields input,.vf-sales-form input,.vf-sales-form select{min-width:0;width:100%;font-size:16px}
+.vf-sales-form input[type=checkbox]{width:auto}.vf-sales-fields .field:last-child{grid-column:1/-1}
+.vf-sales-form fieldset[hidden],.vf-sales-form .field[hidden]{display:none}
+.vf-sales-status{min-height:1.1em}.vf-show-all{margin-top:.8rem}
 </style></head><body><header><div class="wrap"><div><h1>Parts Flipper</h1></div><div class="row noprint"><a href="/account" id="accountLink">Account</a><span hidden id="monitorBadge" class="status">Connecting…</span><form action="/logout" method="post"><button type="submit">Sign out</button></form><button id="refresh" class="primary" onclick="refreshNow()">Scan yards</button></div></div></header><main class="wrap"><div id="connection" role="status">Connecting to your scanner…</div><div id="compStatus" class="panel noprint" role="status"></div><div id="cityPicker" class="city-picker noprint" aria-label="Choose trip city"></div><nav class="noprint" id="nav"></nav><div id="content">Loading private dashboard…</div></main><div id="toast" role="status"></div><dialog class="donor-sheet" id="donorSheet" aria-labelledby="donorTitle"><div class="donor-header"><h2 id="donorTitle">Decode VIN &amp; backup pulls</h2><form method="dialog"><button value="close">Close</button></form></div><div class="donor-content" id="donorContent"></div></dialog><script>
 'use strict';let D,offline=false,synced='',tab='Day plan',q='',yard='',evidence='',only=false,sort='profit',limit=100,planIdx=0,packed={};const $=s=>document.getElementById(s),esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),money=x=>Number(x||0).toLocaleString('en-US',{style:'currency',currency:'USD'}),enc=encodeURIComponent;const tabs=['Day plan','Checked','More'];const moreTabs=['Local yards','Settings','Yard sweep','Opportunities','Inventory','Sold research','Profit ledger','Monitor'];const tag=x=>`<span class="tag ${x==='Confirmed'?'confirmed':x==='Estimate only'?'estimate':''}">${esc(x)}</span>`;
 function link(url,text){if(!/^https?:\/\//i.test(url||''))return esc(text);return `<a target="_blank" rel="noopener noreferrer" href="${esc(url)}">${esc(text)}</a>`}function toast(x){$('toast').textContent=x;$('toast').style.display='block';setTimeout(()=>$('toast').style.display='none',3500)}async function api(path,p){if(p!==undefined&&offline)throw Error('Offline — reconnect before saving or scanning.');let r=await fetch('/api/'+path,p===undefined?{cache:'no-store'}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)});if(r.status===401){D=undefined;location.replace('/login');throw Error('Sign in required')}let d=await r.json();if(!r.ok)throw Error(d.error||'Request failed');return d}function connection(){let el=$('connection');el.className=offline?'offline':'';el.textContent=offline?'OFFLINE • open session data from '+(synced?new Date(synced).toLocaleString():'this session')+' • server changes disabled. Tool checks and exports still work.':'Connected • last sync '+(synced?new Date(synced).toLocaleTimeString():'now');$('monitorBadge').textContent=offline?'Offline session':D.running?'Scanning…':D.settings.monitor?'Watcher ON':'Watcher OFF';$('accountLink').textContent=(D.account?.owner?'Manage friends':'My account')+' · '+(D.account?.username||'');$('refresh').hidden=!D.account?.owner;$('refresh').disabled=offline||D.running}async function load(render=true){let was=offline;try{let d=await api('state');if(!D||D.account?.username!==d.account?.username){try{packed=JSON.parse(localStorage.getItem('flipper-tools-'+d.account.username)||(d.account.owner?localStorage.getItem('flipper-tools'):null)||'{}')}catch(e){packed={}}}if(!D)only=false;D=d;offline=false;synced=new Date().toISOString();connection();if(render||was)draw()}catch(e){offline=true;if(D){connection();if(render||!was)draw()}else{$('connection').className='offline';$('connection').textContent='Scanner unavailable. Connect to the private server for the first sync.';$('content').textContent='No data in this session. Reconnect and retry.';$('refresh').disabled=true}}}async function post(path,p){try{await api(path,p);await load();toast('Saved')}catch(e){toast(e.message)}}async function refreshNow(){if(!D||offline)return toast('Connect to the scanner first.');try{await api('refresh',{});toast('Checking this city’s yard inventory. Sold research runs separately.');setTimeout(()=>load(),500)}catch(e){toast(e.message)}}function go(t){tab=t;q='';yard='';evidence='';limit=100;if(t==='Yard sweep')loadSweep();draw()}function draw(){if(!D)return;drawCities();$('nav').innerHTML=tabs.map(t=>`<button class="${(tab===t||t==='More'&&moreTabs.includes(tab))?'active':''}" data-tab="${esc(t)}">${t==='Day plan'?'Daily trip':esc(t)}</button>`).join('');$('nav').querySelectorAll('button').forEach(b=>b.onclick=()=>go(b.dataset.tab));let f={'Day plan':day,'Checked':checked,'More':more,'Yard sweep':yardSweep,'Local yards':localYards,'Opportunities':opps,'Inventory':inventory,'Sold research':research,'Profit ledger':ledger,'Settings':settings,'Monitor':monitor}[tab];$('content').innerHTML=f();bind()}
@@ -189,13 +198,18 @@ function simplePart(o,trip,lead=false){
 }
 function activePlan(){return D.plan.alternatives[planIdx]||D.plan.best}
 const vehicleShown={};
-let vehicleRequest=0;
+let vehicleRequest=0, savingVehicleSale=false;
+function vehicleTotal(v){
+ const value=v.total ?? v.gross ?? (v.conditional>0?v.conditional:null) ?? (v.ballpark>0?v.ballpark:null);
+ const labels={'Verified gross':'Verified gross','If confirmed':'If confirmed','Ballpark only':'Ballpark only'};
+ return {value,label:labels[v.total_label]||(v.gross!=null?'Verified gross':v.conditional>0?'If confirmed':v.ballpark>0?'Ballpark only':'No priced match')};
+}
 function day(){
  const yards=D.vehicle_first||[];
  const total=yards.reduce((n,y)=>n+y.cars.length,0);
  return `<div class="panel trip-head"><h2>Daily trip</h2>
  <p>${total.toLocaleString()} listed vehicles · tap a car for its full pull list</p>
- <p class="pull-meta">Potential gross is the recent sold median minus the yard’s posted price and core. Check-on-car, one-sale and quote-only leads don’t count toward that number. Listings do not guarantee that parts are still there.</p>
+ <p class="pull-meta">Verified gross is based on exact sold evidence and posted yard costs. “If confirmed” needs a part or price check at the yard. Ballpark prices help sort the list only. A car listing does not mean the part is still there.</p>
  <details class="trip-extra noprint"><summary>Optional timed route &amp; downloads</summary>${timedTrip(activePlan())}
  <p><button type="button" onclick="exportYardList()">Export legacy priced yard picks (CSV)</button></p></details>
  </div>
@@ -208,36 +222,144 @@ function vehicleYard(y){
  <div class="pull-meta">${y.cars.length.toLocaleString()} cars · ${y.parts.toLocaleString()} parts and leads · ${y.priced_parts} priced pulls with repeat sales</div>
  <p class="pull-meta">${esc(status.state||'Awaiting scan')} · ${link(D.sources[y.yard],'Yard inventory')}</p>
  ${y.ambiguous?.length?`<details><summary>${y.ambiguous.length} disputed yard locations</summary>${y.ambiguous.map(v=>`<p>${esc(v.vehicle)} · ${esc(v.vin)} · Listed at ${esc(v.yards.join(' / '))}. Verify ownership before visiting.</p>`).join('')}</details>`:''}
- ${y.cars.slice(0,n).map(v=>`<article class="pull-card">
+ ${y.cars.slice(0,n).map(v=>{const total=vehicleTotal(v);return `<article class="pull-card">
  <div class="row spread"><div><div class="pull-meta">Row ${esc(v.row==='—'?'not provided':v.row||'unknown')}${v.current?'':' · Verify inventory'}</div><h3>${esc(v.vehicle)}</h3>
- <div class="pull-meta">${v.parts} parts and leads${v.conditional>0?` · ${money(v.conditional)} extra to verify`:''}</div></div>
- <div><strong class="${v.gross>0?'green':''}">${v.gross==null?'—':money(v.gross)}</strong><div class="pull-meta">Potential gross</div></div></div>
+ <div class="pull-meta">${v.parts} parts and leads${total.label==='Verified gross'&&v.conditional>0?` · ${money(v.conditional)} if confirmed`:''}</div></div>
+ <div><strong class="${total.label==='Verified gross'&&total.value>0?'green':''}">${total.value==null?'—':money(total.value)}</strong><div class="pull-meta">${total.label}</div></div></div>
  <button type="button" data-vf-car="${esc(v.id)}" data-vf-yard="${esc(y.yard)}">View parts</button>
- </article>`).join('')}
+ </article>`}).join('')}
  ${n<y.cars.length?`<button type="button" data-vf-more="${esc(y.yard)}">Show ${Math.min(25,y.cars.length-n)} more cars</button> <small>Showing ${n} of ${y.cars.length}</small>`:''}
  </section>`;
 }
-function vehiclePart(p, yard, id){
+function vehiclePart(p){
  const tiers={priced:'Priced pull',inspect:'Inspect first',quote:'Quote only',research:'Unpriced research'};
  const hint=p.count===1?' · One sale, low confidence':'';
- return `<article class="pull-card"><div class="pull-identity"><div><h3>${esc(p.part)}</h3><small>${esc(p.fit)}${hint}</small></div>${salePhoto(p.recent_sale,p.part)}</div>
+ const reference=Boolean(p.cost?.reference);
+ const yardPrice=p.price ?? (reference&&p.cost.base!=null&&p.cost.core!=null?Number(p.cost.base)+Number(p.cost.core):null);
+ const shownGross=p.tier==='priced'&&!reference?'Potential gross':'If confirmed';
+ return `<article class="pull-card" data-vf-part="${esc(p.id)}"><div class="pull-identity"><div><h3>${esc(p.part)}</h3><small>${esc(p.fit)}${hint}</small></div>${salePhoto(p.recent_sale,p.part)}</div>
  <div class="pull-money">
- <div><small>Yard cost + core</small><strong>${p.price==null?'Quote needed':money(p.price)}</strong></div>
+ <div><small>${reference?'Older yard price + core':'Yard cost + core'}</small><strong>${yardPrice==null?'Quote needed':money(yardPrice)}</strong>${reference?`<small>${esc(p.cost.date)} · verify</small>`:''}</div>
  <div><small>Sold median</small><strong>${p.median==null?'No sold price yet':money(p.median)}</strong></div>
- <div><small>${p.tier==='priced'?'Potential gross':'If confirmed'}</small><strong class="${p.tier==='priced'&&p.gross>0?'green':''}">${p.gross==null?'—':money(p.gross)}</strong></div></div>
+ <div><small>${shownGross}</small><strong class="${shownGross==='Potential gross'&&p.gross>0?'green':''}">${p.gross==null?'—':money(p.gross)}</strong></div></div>
+ ${p.ballpark_median!=null?`<p class="pull-meta"><strong>Ballpark sold median: ${money(p.ballpark_median)}</strong> · ${esc(p.ballpark_scope||'same generation')} · ${Number(p.ballpark_count)||0} sales${p.ballpark_gross!=null?` · ${money(p.ballpark_gross)} estimated after yard cost`:''} · ranking only, not in verified totals</p>`:''}
+ <div class="vf-market-actions">${link(p.sold_url,'Search eBay sold items')}<button type="button" data-add-vehicle-sale data-scope="${esc(p.ballpark_scope||'same generation')}" data-oem="${esc(p.numbers?.length===1?p.numbers[0]:'')}" ${offline?'disabled':''}>Add sold prices</button></div>
+ <div data-vf-sale-editor></div>
  <details><summary>Evidence, tools &amp; checks · ${tiers[p.tier]}</summary>
- ${p.cost?`<p>${money(p.cost.base)} + ${money(p.cost.core)} core · ${link(p.cost.url,p.cost.label)} · ${esc(p.cost.date)}</p>`:''}
+ ${p.cost?`<p>${reference?'Older catalog reference: ':''}${money(p.cost.base)} + ${money(p.cost.core)} core · ${link(p.cost.url,p.cost.label)} · ${esc(p.cost.date)}${reference?' · verify current price at the yard.':''}</p>`:''}
  ${p.numbers?.length?`<p>OEM label: ${esc(p.numbers.join(', '))}</p>`:''}
  ${p.location?`<p>${esc(p.location)}</p>`:''}
  ${p.check?`<p>${esc(p.check)}</p>`:''}
  ${p.tools?.length?`<p>Tools: ${esc(p.tools.join(', '))}</p>`:''}
  ${p.technical?link(p.technical,'Fitment source'):''}
  ${p.market?`<p>${p.count} distinct usable sales · ${esc(p.market.from)} – ${esc(p.market.to)}<br>${p.market.sales.map(c=>link(c.url,money(c.price)+' '+c.sold_date)).join(' · ')}</p>`:''}
- <p>${link(p.sold_url,'Search eBay sold items')}</p>
  <div class="pull-actions">${['part_found','part_gone'].map(k=>`<button type="button" data-check="${k}" data-id="${esc(p.id)}" ${offline||savingCheck?'disabled':''}>${checkLabels[k]}</button>`).join('')}</div>
  </details></article>`;
 }
-async function viewVehicle(y,id,reload=false){
+function renderVehicleTiers(parts){
+ const tiers={priced:'Priced pulls',inspect:'Inspect first',quote:'Get a yard quote',research:'Unpriced research'};
+ const low=p=>p.low_value && p.median==null && p.ballpark_median==null && p.gross==null;
+ const render=(list,hidden=false)=>Object.keys(tiers).map(t=>{
+   const rows=list.filter(p=>p.tier===t);
+   if(!rows.length)return '';
+   const open=!hidden&&(t==='priced'||t==='inspect'||!list.some(x=>x.tier==='priced'||x.tier==='inspect'));
+   return `<details class="trip-extra" ${open?'open':''}><summary>${tiers[t]} (${rows.length})</summary>${rows.map(vehiclePart).join('')}</details>`;
+ }).join('');
+ const secondary=parts.filter(low);
+ return render(parts.filter(p=>!low(p)))+(secondary.length?`<details class="trip-extra vf-show-all" data-vf-show-all><summary>Show all · ${secondary.length} lower-value leads</summary>${render(secondary,true)}</details>`:'');
+}
+function editVehicleSales(button){
+ if(offline||savingVehicleSale)return;
+ const card=button.closest('[data-vf-part]');
+ const editor=card.querySelector('[data-vf-sale-editor]');
+ if(editor.firstElementChild){editor.querySelector('select').focus();return;}
+ for(const open of donorContent.querySelectorAll('[data-vf-sale-editor]')){
+   if(open!==editor && open.firstElementChild){open.querySelector('select').focus();return;}
+ }
+ const guessed=button.dataset.oem||'';
+ const oem= /[0-9]/.test(guessed)&&/^[a-z0-9][a-z0-9 -]{2,39}$/i.test(guessed)?guessed:'';
+ editor.innerHTML=`<form class="vf-sales-form">
+   <label class="field">How closely do the listings match?
+    <select name="mode"><option value="exact">Exact part number</option><option value="ballpark">Ballpark (${esc(button.dataset.scope||'same generation')})</option></select>
+   </label>
+   <label class="field" data-oem-field>OEM part number as shown on all listings
+    <input name="part_number" value="${esc(oem)}" maxlength="40" placeholder="e.g. 44510-48060" autocapitalize="characters" autocomplete="off" required>
+   </label>
+   <label class="check" data-on-donor><input type="checkbox" name="on_donor">I checked this OEM number on this specific car.</label>
+   ${[1,2,3].map(n=>`<fieldset data-sale-row="${n}" ${n===3?'hidden':''}><legend>Sold listing ${n}${n===3?' (optional)':''}</legend><div class="vf-sales-fields">
+     <label class="field">Item price (USD)<input type="number" name="price${n}" min=".01" step=".01" inputmode="decimal" placeholder="125.00" ${n<3?'required':''}></label>
+     <label class="field">Sold date<input type="date" name="date${n}" max="${esc(D.today)}" ${n<3?'required':''}></label>
+     <label class="field">eBay listing link<input type="url" name="url${n}" placeholder="https://www.ebay.com/itm/…" autocomplete="off" ${n<3?'required':''}></label>
+   </div></fieldset>`).join('')}
+   <button type="button" data-add-third>Add a third sold listing</button>
+   <label class="check"><input type="checkbox" name="attest" required>I checked these sold prices in USD, excluding shipping. The listings match the condition and part or generation selected above.</label>
+   <div class="pull-actions"><button type="submit" class="primary">Save sold prices</button><button type="button" data-close-sale>Cancel</button></div>
+   <p class="pull-meta vf-sales-status" role="status" aria-live="polite"></p>
+ </form>`;
+ const form=editor.querySelector('form');
+ const mode=form.elements.mode;
+ const pn=form.elements.part_number;
+ const msg=form.querySelector('[role="status"]');
+ mode.onchange=()=>{
+   const exact=mode.value==='exact';
+   pn.required=exact;pn.disabled=!exact;
+   form.querySelector('[data-oem-field]').hidden=!exact;
+   const onDonor=form.querySelector('[data-on-donor]');if(onDonor)onDonor.hidden=!exact;
+ };
+ form.querySelector('[data-add-third]').onclick=e=>{
+   form.querySelector('[data-sale-row="3"]').hidden=false;
+   e.currentTarget.hidden=true;
+   form.elements.price3.focus();
+ };
+ form.querySelector('[data-close-sale]').onclick=()=>{
+   if(savingVehicleSale)return;
+   editor.replaceChildren();
+   button.focus();
+ };
+ form.onsubmit=async e=>{
+   e.preventDefault();
+   if(savingVehicleSale||offline||!form.reportValidity())return;
+   const sales=[];
+   const keys=new Set();
+   for(const n of [1,2,3]){
+     const value=form.elements['price'+n].value;
+     const sold_date=form.elements['date'+n].value;
+     const url=form.elements['url'+n].value.trim();
+     if(n===3&&!value&&!sold_date&&!url)continue;
+     if(!value||!sold_date||!url){msg.textContent='Fill in the price, date and link for each listing.';return;}
+     let listing;
+     try{
+       const u=new URL(url);
+       if(u.protocol==='https:'&&['www.ebay.com','ebay.com'].includes(u.hostname)&&!u.username&&!u.password){
+         listing=u.pathname.match(/^\/itm\/(?:[^/]+\/)?([0-9]{9,15})\/?$/)?.[1];
+       }
+     }catch{}
+     if(!listing){msg.textContent='Paste a direct link to the sold listing on ebay.com.';return;}
+     if(keys.has(listing)){msg.textContent='Use different sold listings for each row.';return;}
+     keys.add(listing);
+     sales.push({price:Number(value),sold_date,url});
+   }
+   const part_number=pn.value.trim();
+   if(mode.value==='exact'&&!part_number){msg.textContent='Enter the common OEM part number.';return;}
+   const payload={id:card.dataset.vfPart,mode:mode.value,part_number:mode.value==='exact'?part_number:'',on_donor:mode.value==='exact'&&Boolean(form.elements.on_donor?.checked),sales};
+   const selected=[donorContent.dataset.vfYard,donorContent.dataset.vfId];
+   const active=vehicleRequest;
+   const controls=[...form.querySelectorAll('button,input,select')].filter(el=>!el.disabled);
+   savingVehicleSale=true;controls.forEach(el=>el.disabled=true);
+   msg.textContent='Saving sold prices…';
+   try{
+     await api('vehicle-sales',payload);
+     await load();
+     if(donorSheet.open&&active===vehicleRequest){
+       await viewVehicle(...selected,true,{part:payload.id,notice:'Sold prices saved.'});
+     }
+     toast('Sold prices saved');
+   }catch(err){msg.textContent=err.message;}
+   finally{controls.forEach(el=>el.disabled=offline);savingVehicleSale=false;}
+ };
+ mode.focus();
+}
+async function viewVehicle(y,id,reload=false,ui={}){
  const seq=++vehicleRequest;
  donorContent.innerHTML='<p>Loading parts…</p>';
  if(!donorSheet.open)donorSheet.showModal();
@@ -245,17 +367,23 @@ async function viewVehicle(y,id,reload=false){
   const d=await api('vehicle-parts?'+new URLSearchParams({yard:y,id}));
   if(seq!==vehicleRequest||!donorSheet.open)return;
   if(reload&&!d.parts.length){donorSheet.close();return;}
-  const title={priced:'Priced pulls',inspect:'Inspect first',quote:'Get a yard quote',research:'Unpriced research'};
-  donorContent.innerHTML=`<h2>${esc(d.vehicle)}</h2><p>${esc(y)} · Row ${esc(d.row||'unknown')} · ${d.vin?'VIN '+esc(d.vin):d.stock_id?'Stock '+esc(d.stock_id):'VIN and stock number not published'} · ${link(d.inventory_url,'Check listing')}</p>
+  donorContent.innerHTML=`<h2>${esc(d.vehicle)}</h2>${ui.notice?`<p role="status" class="pull-meta">${esc(ui.notice)}</p>`:''}<p>${esc(y)} · Row ${esc(d.row||'unknown')} · ${d.vin?'VIN '+esc(d.vin):d.stock_id?'Stock '+esc(d.stock_id):'VIN and stock number not published'} · ${link(d.inventory_url,'Check listing')}</p>
    ${d.profile?.make?`<p class="pull-meta">vPIC: ${esc([d.profile.make,d.profile.model,d.profile.trim,d.profile.engine,d.profile.drive].filter(Boolean).join(' · '))}. Not proof of installed options.</p>`:''}
    <p class="pull-meta">${d.window}-day sold window. No added fees, taxes or shipping in potential gross. ${d.tax_included?'UAPI’s posted numbers include tax. ':''}${esc(d.policy_note||'')}</p>
    ${d.parts.length?`<button type="button" data-check="car_gone" data-id="${esc(d.parts[0].id)}" ${offline?'disabled':''}>Car was gone</button>`:'<p>No unchecked parts remain.</p>'}
-   ${Object.keys(title).map(t=>{
-      const parts=d.parts.filter(p=>p.tier===t);
-      return parts.length?`<details class="trip-extra" ${t==='priced'||t==='inspect'||(t==='research'&&!d.parts.some(x=>x.tier!=='research'))?'open':''}><summary>${title[t]} (${parts.length})</summary>${parts.map(p=>vehiclePart(p,y,id)).join('')}</details>`:'';
-   }).join('')}`;
+   ${renderVehicleTiers(d.parts)}`;
   donorContent.dataset.vfYard=y;donorContent.dataset.vfId=id;
   bindChecks(donorContent);
+  donorContent.querySelectorAll('[data-add-vehicle-sale]').forEach(b=>b.onclick=()=>editVehicleSales(b));
+  if(ui.part){
+    const card=[...donorContent.querySelectorAll('[data-vf-part]')].find(p=>p.dataset.vfPart===ui.part);
+    if(card){
+      for(let ancestor=card.parentElement;ancestor&&ancestor!==donorContent;ancestor=ancestor.parentElement){
+        if(ancestor.tagName==='DETAILS')ancestor.open=true;
+      }
+      card.querySelector('[data-add-vehicle-sale]')?.focus();
+    }
+  }
  }catch(e){if(seq===vehicleRequest&&donorSheet.open)donorContent.textContent=e.message;}
 }
 function timedTrip(p){
@@ -343,7 +471,7 @@ function checked(){
 }
 function more(){return `<div class="panel"><h2>More</h2><div class="more-menu">${moreTabs.map(t=>`<button type="button" onclick="go('${t}')">${t}</button>`).join('')}</div></div>`;}
 async function saveCheck(button){
- if(savingCheck||offline)return;
+ if(savingCheck||savingVehicleSale||offline)return;
  const {id,check}=button.dataset;
  const vf=donorSheet.open&&donorContent.contains(button)&&donorContent.dataset.vfId?[donorContent.dataset.vfYard,donorContent.dataset.vfId]:null;
  savingCheck=true;

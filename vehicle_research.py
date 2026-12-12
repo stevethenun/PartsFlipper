@@ -35,16 +35,18 @@ def queue(pipeline,store,day,cap=SOFT):
                 continue
             job=jobs.setdefault(k,{'family_key':k,'rule_id':row['rule_id'],
                 'query':row['query'],'part':row['part'],'donors':set(),
-                'priority':0,'mode':'identify SKU first' if k.startswith('research:') else 'sold lookup'})
+                'priority':0,'mode':'identify SKU first' if k.startswith(('research:','research-local:')) else 'sold lookup'})
             job['donors'].add(key(v))
             # Use actual evidence when present; otherwise editorial part value is only a priority,
             # never a made-up dollar estimate. Avoid multiplying by duplicate VINs.
-            job['priority']=max(job['priority'],max(row['gross'] or 0,row['priority']))
+            job['priority']=max(job['priority'],row['priority'])
+            historical=pipeline.historical_max.get(k) or pipeline.historical_max.get('ballpark:'+row['scope_key'])
+            job['prior_sale_max']=max(job.get('prior_sale_max') or 0,historical or 0) or None
     for j in jobs.values():
         j['donors']=len(j['donors'])
         j['rank']=j['donors']*j['priority']
         j['url']=app.sold_link(j['query'])
-    ranked=sorted(jobs.values(),key=lambda j:(-j['rank'],j['family_key']))
+    ranked=sorted(jobs.values(),key=lambda j:(-(j.get('prior_sale_max') or 0),-j['rank'],j['family_key']))
     ready=[j for j in ranked if j['mode']=='sold lookup']
     leads=[j for j in ranked if j['mode']!='sold lookup']
     allowance=remaining(store,day,cap)

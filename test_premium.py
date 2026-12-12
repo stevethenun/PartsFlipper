@@ -84,7 +84,7 @@ class PremiumTest(unittest.TestCase):
   state['settings']['monitor']=False
   with patch.object(app,'STATE',state),patch.object(app,'save'),patch.object(app,'log'), \
        patch.object(app,'scan_yard',return_value=([self.donor],0)) as scan, \
-       patch.object(app,'fetch',return_value=''),patch.object(app,'request_comp_refresh'):
+       patch.object(app,'fetch',return_value=''),patch.object(app,'request_comp_refresh'),patch.object(app,'request_vehicle_profiles'):
    app.refresh(['East Bethel'],release_key='test-once')
    app.refresh(['East Bethel'],release_key='test-once')
   scan.assert_called_once_with('East Bethel')

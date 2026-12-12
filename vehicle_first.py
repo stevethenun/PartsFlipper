@@ -2,6 +2,7 @@
 from collections import defaultdict, Counter
 from datetime import date
 from html import unescape
+from functools import lru_cache
 import hashlib
 import json
 import re
@@ -10,12 +11,14 @@ from statistics import median
 
 import premium
 import sweep
+from donor_equipment import present,equipment as donor_context
+import model_generations
 
 ROOT = Path(__file__).resolve().parent
 WINDOW = 60
 PARTS = json.loads((ROOT / 'master_parts.json').read_text())
 SLOT = {
-    'gm-bose':'audio-amp','lex-audio':'audio-amp','bmw-audio':'audio-amp','volvo-audio':'audio-amp',
+    'gm-switch':'driver-master-window-switch','srx-hid':'headlamp-left','gm-bose':'audio-amp','lex-audio':'audio-amp','bmw-audio':'audio-amp','volvo-audio':'audio-amp',
     'lex-gs-ml':'audio-amp','donor-rx-amp-0e010':'audio-amp',
     'exc-console':'overhead','gm-hvac':'rear-hvac','obs-cup':'dash-cup','saab-cup':'dash-cup',
     'quick-element-handbrake':'center-console','quick-element-sc-floor':'center-console',
@@ -82,55 +85,6 @@ def profile_row(v, profile):
     out['fuel'] = ' '.join(profile.get(k,'') for k in ('fuel','electrification'))
     return out
 
-def present(part, v, context=None):
-    """Rule out contradictions; unknown equipment remains a clearly labeled possibility."""
-    if not part.get('min_year',0) <= v['year'] <= part.get('max_year',9999):
-        return False
-    identity, body, fuel, trans, drive, pickup, certain_body, enclosed, electric, hybrid, plug = context or donor_context(v)
-    requirement = part.get('requires')
-    if requirement in ('hybrid','hybrid-display'):
-        return hybrid
-    if requirement == 'plug-in':
-        return electric or plug
-    if requirement in ('combustion','gas','older-gas','diesel','turbo','supercharged','hydraulic-steering') and electric:
-        return False
-    if requirement == 'gas' and 'DIESEL' in fuel:
-        return False
-    if requirement == 'older-gas':
-        return v['year'] <= 2005 and 'DIESEL' not in fuel
-    if requirement == 'diesel':
-        return 'DIESEL' in identity or any(x in identity for x in ('POWER STROKE','CUMMINS','DURAMAX',' TDI'))
-    if requirement == 'automatic':
-        return 'MANUAL' not in trans and not electric
-    if requirement == 'manual':
-        return 'AUTOMATIC' not in trans and not electric
-    if requirement == 'four-wheel-drive':
-        return not any(x in drive for x in ('2WD','FWD','RWD','FRONT WHEEL','REAR WHEEL','4X2'))
-    if requirement == 'driven-rear':
-        return not any(x in drive for x in ('FWD','FRONT WHEEL'))
-    if requirement == 'pickup':
-        return pickup or not certain_body
-    if requirement == 'not-pickup':
-        return not pickup and not enclosed
-    if requirement in ('enclosed-cargo','rear-hvac'):
-        return enclosed or not (pickup or certain_body)
-    if requirement == 'rear-doors':
-        return str(v.get('_profile',{}).get('doors','')) != '2'
-    if requirement == 'convertible':
-        return 'CONVERTIBLE' in identity or (not certain_body and any(x in identity for x in ('MUSTANG','MIATA','MX 5','CORVETTE','CAMARO','BEETLE','WRANGLER','S2000','SOLSTICE','SKY','BOXSTER','Z4','SLK','ECLIPSE')))
-    return True
-
-def donor_context(v):
-    identity = norm(' '.join(str(v.get(k,'')) for k in ('model','body','fuel','drive','engine','_decoded_identity')))
-    body, fuel, trans, drive = (norm(v.get(k)) for k in ('body','fuel','transmission','drive'))
-    pickup = any(n in identity for n in ('PICKUP','SILVERADO','SIERRA','TUNDRA','TACOMA','F 150','F150','F 250','F250','RANGER','FRONTIER','RAM 1500'))
-    certain_body = bool(body)
-    enclosed = any(n in body for n in ('UTILITY','WAGON','HATCH','VAN'))
-    electric = ('ELECTRIC' in fuel and not any(x in fuel for x in ('HYBRID','GASOLINE','DIESEL'))) or any(x in identity for x in ('MODEL 3','MODEL Y','NISSAN LEAF','IONIQ 5','MUSTANG MACH E'))
-    hybrid = any(x in identity for x in ('HYBRID','PRIUS','RX400H','RX 400H','RX450H','RX 450H','PHEV','VOLT'))
-    plug = any(x in identity for x in ('PLUG IN','PRIME','PHEV','VOLT'))
-    return identity, body, fuel, trans, drive, pickup, certain_body, enclosed, electric, hybrid, plug
-
 def read_mn_prices(html):
     """Read category, posted price and any item-specific core in the same list element."""
     rows, conflicts = {}, set()
@@ -186,6 +140,15 @@ def official_label(r):
     if r['id']=='q50-adaptive-led': return ''
     return label
 
+SCOPE_TYPES={'headlamp-left':'left-headlamp','headlamp-right':'right-headlamp','audio-amp':'audio-amplifier',
+             'overhead':'overhead-console','cargo-cover':'cargo-shade','abs':'abs-hydraulic-actuator',
+             'dash-cup':'dash-mounted-cup-holder','cluster':'instrument-cluster','tail-left':'left-tail-lamp',
+             'tail-right':'right-tail-lamp','mirror-left':'left-side-mirror','mirror-right':'right-side-mirror',
+             'hvac-head':'hvac-control-head','rear-hvac':'rear-hvac-controls','radio':'radio-head-unit'}
+# These label variants occupy the same physical position, but sold evidence stays exact.
+def scope_type(scope,slot):
+    return scope+':'+SCOPE_TYPES.get(slot,slot)
+
 def market_key(r):
     # Only an explicitly single exact number is reusable across different rule IDs.
     # Preserve color, position and other distinctions where no exact OEM number is documented.
@@ -195,18 +158,21 @@ def market_key(r):
         return 'oem:'+cleaned
     return 'rule:'+r['id']
 
-def evidence_index(state, rules, day, window, confirmed_only):
+def market_rows(state, rules):
     result=defaultdict(list)
     lookup={r['id']:market_key(r) for r in rules}
     for c in state.get('comps',[]):
         k=lookup.get(c.get('rule_id'))
-        if k:
-            result[k].append(c)
+        if k: result[k].append(c)
     for r in state.get('sweep_market',{}).get('discoveries',[]):
         if r.get('fitment_url') and r.get('part_number'):
             result[market_key({**r,'part_numbers':[r['part_number']]})].extend(r.get('sales',[]))
-    for k,r in state.get('vehicle_market',{}).items():
-        result[k].extend(r.get('sales',[]))
+    for source in (state.get('vehicle_market',{}),state.get('phone_market',{})):
+        for k,r in source.items():
+            result[k].extend(r.get('sales',[]))
+    return result
+
+def evidence_index(result, day, window, confirmed_only):
     out={}
     for k, rows in result.items():
         usable=[]
@@ -225,6 +191,18 @@ def evidence_index(state, rules, day, window, confirmed_only):
                     'sales':sorted(rows,key=lambda c:c['sold_date'],reverse=True)}
     return out
 
+@lru_cache(maxsize=2048)
+def eligible_catalog(year,enabled,blocked):
+    checks=dict.fromkeys(enabled,True)
+    return tuple(p for p in PARTS if not p.get('retired') and p['id'] not in blocked
+                 and not POLICY_EXCLUDE.search(p['name']) and present(p,{'year':year},checks))
+
+def oem_number(value):
+    if not isinstance(value,str) or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9 ./-]{4,44}',value.strip()):
+        return ''
+    normalized=re.sub(r'[^A-Z0-9]','',value.upper())
+    return normalized if len(normalized)>=5 and any(x.isdigit() for x in normalized) and any(x.isalnum() for x in normalized) else ''
+
 class Pipeline:
     def __init__(self,state,s,app):
         self.state,self.s,self.app=state,s,app
@@ -233,7 +211,24 @@ class Pipeline:
         self.window=min(90,max(60,s.get('vehicle_sold_days',60)))
         self.rules=[r for r in app.RULES if r['id']!='generic-manual' and not r.get('local_only') and not POLICY_EXCLUDE.search(r['part'])]
         self.discoveries=[r for r in state.get('sweep_market',{}).get('discoveries',[]) if r.get('fitment_url') and not POLICY_EXCLUDE.search(r['part'])]
-        self.evidence=evidence_index(state,self.rules,self.day,self.window,s.get('confirmed_only',False))
+        self.market=market_rows(state,self.rules)
+        self.evidence=evidence_index(self.market,self.day,self.window,s.get('confirmed_only',False))
+        self.historical_max={}
+        for k,rows in self.market.items():
+            usable=[c['price'] for c in premium.usable_comps(rows) if isinstance(c.get('price'),(int,float)) and 0<c['price']<=100000 and c.get('sold_date','')<=self.day.isoformat()]
+            if usable: self.historical_max[k]=max(usable)
+        self.phone_links=state.get('phone_market_links',{})
+        self.phone_fit=state.get('phone_fit',{})
+        self.active_generic=set(self.phone_links)|{k.removeprefix('ballpark:') for k in self.evidence if k.startswith('ballpark:')}
+        self.active_generic_by_model=defaultdict(set)
+        for k in self.active_generic:
+            family,part=k.rsplit(':',1)
+            self.active_generic_by_model[family].add(part)
+        self.by_prefix=defaultdict(set)
+        for ident in set(state.get('yard_checks',{}))|{k for k,v in state.get('picks',{}).items() if v in ('purchased','skip')}:
+            if isinstance(ident,str) and ident.count('|')==2:
+                first,part=ident.rsplit('|',1)
+                self.by_prefix[first].add(part)
         self.costs={}
         self.checks=state.get('yard_checks',{})
         self.picks=state.get('picks',{})
@@ -254,88 +249,160 @@ class Pipeline:
         c=self.state.get('vehicle_yard_prices',{}).get(y,{})
         pair=c.get('rows',{}).get(label)
         ans={'base':pair[0],'core':pair[1],'date':c['date'],'url':c['url'],'label':label} if money_pair(pair) else None
+        if ans is None and y=='Pick Your Part Memphis':
+            spec=self.app.LOCAL_CATALOGS[y]
+            if label in {x.upper() for x in spec['rows']}:
+                old=self.state.get('memphis_price_catalogs',{}).get(y,{})
+                pair=old.get('rows',{}).get(label,spec['rows'].get(label))
+                if money_pair(pair): ans={'base':pair[0],'core':pair[1],'date':old.get('date',spec['date']),
+                    'url':spec['url'],'label':label,'reference':True}
         self.costs[cache_key]=ans
         return ans
 
-    def catalog_rows(self,v,detail=False):
+    def describe(self,v):
+        decoded=profile_row(v,self.state.get('vehicle_profiles',{}).get(v.get('vin')))
+        mk,md=model_generations.identity(decoded,decoded.get('_profile'))
+        generation, years=model_generations.generation(v['year'],mk,md)
+        if mk and md not in ('','UNKNOWN','LINCOL','PARTS CAR','OTHER',mk):
+            scope='research:'+':'.join((mk,md,generation))
+        else:
+            # No shared pricing when we don't know which model the listing represents.
+            scope='research-local:'+v['yard']+':'+key(v)
+        query=' '.join(x for x in (years,mk,md) if x)
+        blocked=tuple(sorted(self.restrictions.get(v['yard'],[])))
+        context=donor_context(decoded)
+        enabled=tuple(k for k,val in context.items() if val)
+        catalog=eligible_catalog(v['year'],enabled,blocked)
+        return decoded,mk,md,scope,query,blocked,context,catalog
+
+    def specific(self,v,d,detail=False):
         y=v['yard']
-        v=profile_row(v,self.state.get('vehicle_profiles',{}).get(v.get('vin')))
-        fam=sweep.vehicle_family(v) or ('',str(v.get('model','')))
-        mk,md=(norm(v['_profile'].get(k)) for k in ('make','model')) if v.get('_profile') else fam
-        # No generation assignment is guessed. A broad YMM match is a search lead only,
-        # not permission to copy a result across part variants.
-        lead_model=' '.join(x for x in (str(v['year']),mk,md) if x)
-        blocked=self.restrictions.get(y,[])
-        context=donor_context(v)
-        for p in PARTS:
-            pid='vf-'+p['id']
-            if p['id'] in blocked or POLICY_EXCLUDE.search(p['name']) or not present(p,v,context):
-                continue
-            k='research:'+lead_model+':'+p['id']
-            condition='Check on car: verify equipment, OEM label, side and condition'
-            yield self.make(v,pid,p['name'],p['system'],p.get('exclusive',p['id']),k,
-                None if context[9] and y in p.get('price_exclude_hybrid',[]) else self.cost(y,p.get('prices',{})),condition,False,lead_model+' '+p['name']+' OEM used',
-                priority=p.get('priority',10),detail=detail)
+        _,mk,md,scope,lead,blocked,context,_=d
         for r in self.rules_by_year[v['year']]:
             fit=premium.model_match(v,r) if r.get('premium') else self.app.match(v,r)
-            if not fit or r['id'] in blocked:
-                continue
+            if not fit or r['id'] in blocked: continue
             name=r['part']; slot=component_slot(r,name)
+            if 'SUPERCHARGER' in name.upper() and not context['supercharged']: continue
             labels={}; label=official_label(r)
             if label:
                 labels['MN']=label
                 spec=self.app.LOCAL_CATALOGS.get(y,{})
-                if r['id'] in spec.get('map',{}):
-                    labels[y]=spec['map'][r['id']]
-            # Only standard variants with a deliberately reviewed donor rule get headline credit.
+                if r['id'] in spec.get('map',{}): labels[y]=spec['map'][r['id']]
             known=r['id'] in REVIEWED_STANDARD and bool(v.get('vin'))
             query=r['query'].replace('{year}',str(v['year'])).replace('{make}',mk).replace('{model}',md)
             yield self.make(v,r['id'],name,'Specific matches',slot,market_key(r),self.cost(y,labels),
-                'Possible fit: donor model and year match' if known else 'Check on car: confirm exact OEM label and option',
-                known,query,priority=100,detail=detail,check=r.get('check'),tools=r.get('tools',[]),
+                'Possible fit: reviewed donor/variant match' if known else 'Check on car: confirm exact OEM label and option',
+                known,query,scope_type(scope,slot),priority=90,detail=detail,check=r.get('check'),tools=r.get('tools',[]),
                 numbers=r.get('part_numbers',[]),technical=r.get('technical_source'),location=r.get('location'))
         for r in self.discoveries:
-            if r['id'] in blocked or not sweep.matches_family((mk,md),v['year'],r):
-                continue
-            yield self.make(v,r['id'],r['part'],'OEM discovery',component_slot(r,r['part']),
-                market_key({**r,'part_numbers':[r['part_number']]}),self.cost(y,{'MN':r['yard_label']}),
-                'Check on car: catalog match; confirm installed OEM label',False,
-                r['part_number']+' OEM used',priority=100,detail=detail,numbers=[r['part_number']],
+            fam=sweep.vehicle_family(v)
+            if r['id'] in blocked or not (sweep.matches_family((mk,md),v['year'],r) or sweep.matches_family(fam,v['year'],r)): continue
+            slot=component_slot(r,r['part'])
+            if 'SUPERCHARGER' in r['part'].upper() and not context['supercharged']: continue
+            yield self.make(v,r['id'],r['part'],'OEM discovery',slot,market_key({**r,'part_numbers':[r['part_number']]}),
+                self.cost(y,{'MN':r['yard_label']}),'Check on car: catalog match; confirm installed OEM label',False,
+                r['part_number']+' OEM used',scope_type(scope,slot),priority=90,detail=detail,numbers=[r['part_number']],
                 check=r['verify'],technical=r['fitment_url'])
 
-    def make(self,v,pid,name,system,slot,k,cost,fit,known,query,priority,detail,**extra):
+    def generic(self,v,p,d,detail):
+        _,_,_,scope,lead,_,context,_=d
+        y=v['yard']; k=scope+':'+p['id']
+        # Manually priced OEM identifiers become explicit inspect variants on this
+        # generation. A generation match alone can't promote them to verified.
+        aliases=[o for o in self.phone_links.get(k,[]) if o in self.evidence]
+        best=max(aliases,key=lambda x:self.evidence[x]['median'],default=k)
+        pn=[best.split(':',1)[1]] if best.startswith('oem:') else []
+        name=p['name']
+        cost=self.cost(y,p.get('prices',{}))
+        if context['hybrid'] and y in p.get('price_exclude_hybrid',[]): cost=None
+        return self.make(v,'vf-'+p['id'],name,p['system'],p.get('exclusive',p['id']),best,cost,
+               'Check on car: verify equipment, OEM label, side and condition',False,
+               (pn[0] if pn else lead+' '+name)+' OEM used',k,priority=p.get('value_rank',40),detail=detail,numbers=pn,
+               aliases=['vf-'+s for s in p.get('aliases',[])])
+
+    def make(self,v,pid,name,system,slot,k,cost,fit,known,query,scope,priority,detail,**extra):
         ident=v['yard']+'|'+key(v)+'|'+pid
-        # Year/model research searches do not grant a price. A vetted OEM/interchange
-        # must be recorded separately and be bound to the donor before using those sales.
-        market=self.evidence.get(k) if not k.startswith('research:') else None
+        inspected=self.phone_fit.get(ident)
+        if inspected and inspected in self.evidence:
+            k=inspected
+            known=True
+            fit='OEM label verified on this donor by signed-in user'
+            extra['numbers']=[inspected.removeprefix('oem:')]
+        market=self.evidence.get(k) if not k.startswith(('research:','research-local:')) else None
+        ballpark=self.evidence.get('ballpark:'+scope)
         yard_cost=round(cost['base']+cost['core'],2) if cost else None
         gross=round(market['median']-yard_cost,2) if market and cost else None
-        # One sale may be useful to inspect, but does not count in totals.
+        ballpark_gross=round(ballpark['median']-yard_cost,2) if ballpark and cost else None
         enough=bool(market and market['count']>=2)
-        tier=('priced' if known and enough and cost else 'quote' if not cost and market else
-              'inspect' if market else 'research')
-        out={'id':ident,'rule_id':pid,'part':name,'system':system,'family_key':k,'slot':slot,
+        tier=('priced' if known and enough and cost and not cost.get('reference') else
+              'quote' if market and (not cost or cost.get('reference')) else 'inspect' if market else 'research')
+        alias_checks=self.by_prefix.get(ident.rsplit('|',1)[0],set())
+        out={'id':ident,'rule_id':pid,'part':name,'system':system,'family_key':k,'scope_key':scope,'slot':slot,
+             'ballpark_scope':('same listing only' if scope.startswith('research-local:') else
+                               'same generation' if re.search(r':\d{4}-\d{4}:',scope) else 'same model year'),
              'price':yard_cost,'median':market['median'] if market else None,'count':market['count'] if market else 0,
              'gross':gross,'tier':tier,'fit':fit,'priority':priority,'query':query,
-             'checked':ident in self.checks or self.picks.get(ident) in ('purchased','skip')}
+             'low_value':priority<35,'ballpark_median':ballpark['median'] if ballpark else None,
+             'ballpark_gross':ballpark_gross,'ballpark_count':ballpark['count'] if ballpark else 0,
+             'checked':pid in alias_checks or any(o in alias_checks for o in extra.get('aliases',[]))}
         if detail:
-            out.update(extra, cost=cost, sold_url=self.app.sold_link(query),
+            out.update(extra, cost=cost, sold_url=self.app.sold_link(query),ballpark_market=ballpark,
                        market=market,latest=market['to'] if market else '',
                        recent_sale=self.app.with_sale_photo(market['sales'][0]) if market else None)
         return out
 
-    def listed(self,v,detail=False):
-        if v.get('yard_conflict') or v['yard']+'|'+key(v) in self.checks:
-            return []
-        parts=[p for p in self.catalog_rows(v,detail) if not p['checked']]
-        return sorted(parts,key=lambda p:(p['gross'] is None,-(p['gross'] or 0),-p['count'],p['part'])) if detail else parts
+    def compact(self,v,detail=False,analyze=False):
+        d=self.describe(v); decoded,_,_,scope,_,_,_,catalog=d
+        specs=list(self.specific(decoded,d,detail))
+        checks=self.by_prefix.get(v['yard']+'|'+key(v),set())
+        # One check-type row per headlamp side and one master switch row.
+        # Prefer a documented variant, but don't display unknown lamp tech as six separate pulls.
+        exclusive={'headlamp-left','headlamp-right','driver-master-window-switch'}
+        winners={}
+        passthrough=[]
+        for p in specs:
+            if p['slot'] not in exclusive: passthrough.append(p); continue
+            old=winners.get(p['slot'])
+            if old is None or value_rank(p)<value_rank(old): winners[p['slot']]=p
+        for p in winners.values():
+            if p['slot'].startswith('headlamp-'):
+                p['part']=p['slot'].split('-')[-1].title()+' headlamp (check type) · '+p['part']
+            if p['slot']=='driver-master-window-switch' and 'vf-driver-master-window-switch' in checks:
+                p['checked']=True
+            if p['slot'].startswith('headlamp-'):
+                side=p['slot'].split('-')[-1]
+                if checks.intersection({f'vf-{side}-headlamp',f'vf-{side}-hid-headlamp',f'vf-{side}-led-headlamp',f'vf-{side}-halogen-headlamp'}):
+                    p['checked']=True
+            passthrough.append(p)
+        skipped_generic=sum(1 for p in catalog if p.get('exclusive') in winners or
+                 'vf-'+p['id'] in checks or any('vf-'+a in checks for a in p.get('aliases',[]))) if (winners or checks) else 0
+        base_count=len(catalog)-skipped_generic
+        active=self.active_generic_by_model.get(scope,{})
+        generic_rows=[]
+        if active or analyze or detail:
+            for p in catalog:
+                if p.get('exclusive') in winners or 'vf-'+p['id'] in checks or any('vf-'+a in checks for a in p.get('aliases',[])): continue
+                if not (detail or analyze or p['id'] in active): continue
+                generic_rows.append(self.generic(decoded,p,d,detail))
+        parts=[p for p in passthrough if not p['checked']]+generic_rows
+        return parts,base_count-len(generic_rows)
 
-    def summary(self):
+    def catalog_rows(self,v,detail=False):
+        # Resolve directly by part id through the same deduplication policy.
+        parts,_=self.compact(v,detail,analyze=True)
+        return iter(parts)
+
+    def listed(self,v,detail=False):
+        if v.get('yard_conflict') or v['yard']+'|'+key(v) in self.checks: return []
+        parts,_=self.compact(v,detail,analyze=True)
+        return sorted(parts,key=value_rank) if detail else parts
+
+    def summary(self,analyze=False):
         yards={y:{'yard':y,'cars':[],'ambiguous':[],'parts':0,'priced_parts':0,'priced_families':0,
                     'unique_families':0,'unpriced_families':0,'research_families':0,
-                    'priced_cars':0,'sold_window':self.window} for y in self.s['selected_yards']}
-        families={y:set() for y in yards}
-        sales={y:set() for y in yards}
+                    'priced_cars':0,'sold_window':self.window,'cards_with_money':0,'cards_verified':0} for y in self.s['selected_yards']}
+        families={y:set() for y in yards};sales={y:set() for y in yards}
+        current_yards={y:self.app.premium.timely(self.state.get('status',{}).get(y,{}),self.app.now()) for y in yards}
         for v in self.vehicles:
             y=v['yard']
             if v.get('yard_conflict'):
@@ -343,28 +410,33 @@ class Pipeline:
                 if owner: yards[owner]['ambiguous'].append({'vehicle':label(v),'yards':v['yard_conflict'],'vin':v.get('vin','')})
                 continue
             if y not in yards or y+'|'+key(v) in self.checks: continue
-            group=yards[y]; parts=self.listed(v)
-            per_slot, conditional={},{}
-            for p in parts:
-                families[y].add(p['family_key'])
-                if p['count']:
-                    sales[y].add(p['family_key'])
-                if (p['gross'] or 0)>0 and p['count']>=2:
-                    d=per_slot if p['tier']=='priced' else conditional
-                    d[p['slot']]=max(d.get(p['slot'],0),p['gross'])
+            group=yards[y]
+            parts,implicit=self.compact(v,analyze=analyze)
+            card=totals(parts)
+            if analyze:
+                for p in parts:
+                    families[y].add(p['scope_key'] if p['family_key'].startswith(('research:','research-local:')) else p['family_key'])
+                    if p['count']: sales[y].add(p['family_key'])
             by_tier=Counter(p['tier'] for p in parts)
-            group['parts']+=len(parts); group['priced_parts']+=by_tier['priced']
-            group['priced_cars']+=bool(by_tier['priced'])
-            current=self.app.premium.timely(self.state.get('status',{}).get(y,{}),self.app.now()) and not v.get('research_snapshot')
+            by_tier['research']+=implicit
+            count=len(parts)+implicit
+            group['parts']+=count;group['priced_parts']+=by_tier['priced'];group['priced_cars']+=bool(by_tier['priced'])
+            current=current_yards[y] and not v.get('research_snapshot')
+            verified=card['gross'] if current else None
+            conditional=card['conditional'] if current else None
+            ballpark=card['ballpark'] if current else None
+            headline=next(((x,l) for x,l in ((verified,'Verified gross'),(conditional,'If confirmed'),(ballpark,'Ballpark only')) if x is not None),(None,None))
+            group['cards_with_money']+=headline[0] is not None
+            group['cards_verified']+=verified is not None
             group['cars'].append({'id':key(v),'vin':v.get('vin',''),'stock_id':v.get('stock_id',''),
-                 'vehicle':label(v),'row':v.get('row',''),'parts':len(parts),'tiers':dict(by_tier),
-                 'gross':round(sum(per_slot.values()),2) if per_slot and current else None,
-                 'conditional':round(sum(n for x,n in conditional.items() if x not in per_slot),2) if current else None,
+                 'vehicle':label(v),'row':v.get('row',''),'parts':count,'tiers':dict(by_tier),
+                 'gross':verified,'conditional':conditional,'ballpark':ballpark,'total':headline[0],'total_label':headline[1],
                  'current':current,'has_profile':bool(self.state.get('vehicle_profiles',{}).get(v.get('vin')))})
         for y,g in yards.items():
-            g['unique_families']=len(families[y]); g['priced_families']=len(sales[y])
-            g['unpriced_families']=len(families[y]-sales[y]); g['research_families']=sum(k.startswith('research:') for k in families[y])
-            g['cars'].sort(key=lambda v:(-(v['gross'] or 0),-(v['conditional'] or 0),v['vehicle'],v['row'],v['id']))
+            if analyze:
+                g['unique_families']=len(families[y]);g['priced_families']=len(sales[y])
+                g['unpriced_families']=len(families[y]-sales[y]);g['research_families']=sum(k.startswith(('research:','research-local:')) for k in families[y])
+            g['cars'].sort(key=lambda v:(v['total'] is None,-(v['total'] or 0),v['total_label']=='Ballpark only',v['vehicle'],v['row'],v['id']))
         return list(yards.values())
 
     def donor(self,y,k):
@@ -377,6 +449,25 @@ class Pipeline:
                 'policy_note':'No photos or video in this yard.' if y=='Pick Your Part Memphis' else '',
                 'tax_included':bool(self.app.LOCAL_CATALOGS.get(y,{}).get('tax_included')),
                 'window':self.window,'parts':self.listed(v,True)}
+
+def value_rank(part):
+    gross,ballpark=part.get('gross'),part.get('ballpark_gross')
+    return (gross is None,-(gross if gross is not None else ballpark or 0),
+            part.get('median') is None,-(part.get('median') or part.get('ballpark_median') or 0),
+            -part.get('priority',0),part['part'])
+
+def totals(parts):
+    exact,conditional,ballpark={},{},{}
+    for p in parts:
+        slot=p['slot']
+        if p['count']>=2 and (p['gross'] or 0)>0:
+            into=exact if p['tier']=='priced' else conditional
+            into[slot]=max(into.get(slot,0),p['gross'])
+        if p.get('ballpark_count',0)>=2 and (p.get('ballpark_gross') or 0)>0:
+            ballpark[slot]=max(ballpark.get(slot,0),p['ballpark_gross'])
+    return {'gross':round(sum(exact.values()),2) or None,
+            'conditional':round(sum(v for k,v in conditional.items() if k not in exact),2) or None,
+            'ballpark':round(sum(v for k,v in ballpark.items() if k not in exact and k not in conditional),2) or None}
 
 def label(v):
     make=str(v.get('make','')).strip(); model=str(v.get('model','')).strip()

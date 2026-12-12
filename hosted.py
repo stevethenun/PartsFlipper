@@ -48,7 +48,7 @@ def merged_state(user):
  def key(r): return (r['rule_id'],r['url'].split('?')[0].rstrip('/')) if r['url'] else (r['rule_id'],r['sold_date'],r['price'],r['notes'])
  comps={key(r):r for r in shared['comps']}
  comps.update({key(r):r for r in profile['comps']})
- return {**shared,'settings':settings,'picks':profile['picks'],'yard_checks':profile.get('yard_checks',{}),'ledger':profile['ledger'],'comps':list(comps.values()),'log':[]}
+ return {**shared,'settings':settings,'picks':profile['picks'],'yard_checks':profile.get('yard_checks',{}),'ledger':profile['ledger'],'comps':list(comps.values()),'phone_market':profile.get('phone_market',{}),'phone_market_links':profile.get('phone_market_links',{}),'phone_fit':profile.get('phone_fit',{}),'log':[]}
 
 def revoke(user):
  for token,session in list(SESSIONS.items()):
@@ -234,6 +234,8 @@ class Hosted(app.Handler):
    if path=='/api/settings':
     if GLOBAL_KEYS.intersection(p): return self.send({'error':'Shared scanner settings are owner-only'},code=403)
     profile['settings']=app.validated_settings(p,profile['settings'])
+   elif path=='/api/vehicle-sales':
+    app.phone_sales.save(profile,merged_state(user),p,app)
    elif path=='/api/yard-check':
     app.record_yard_check(profile,merged_state(user),p)
    elif path=='/api/pick':

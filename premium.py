@@ -2,6 +2,7 @@
 import datetime as dt
 import math
 import re
+from functools import lru_cache
 from urllib.parse import urlsplit
 
 TARGET_NET = 150
@@ -16,16 +17,26 @@ def alias_in(sequence, alias):
  if not key: return False
  return any(''.join(sequence[i:j])==key for i in range(len(sequence)) for j in range(i+1,min(i+4,len(sequence)+1)))
 
+@lru_cache(maxsize=2048)
+def _model_aliases(text):
+ words=tokens(text)
+ return frozenset(''.join(words[i:j]) for i in range(len(words)) for j in range(i+1,min(i+4,len(words)+1)))
+
+@lru_cache(maxsize=512)
+def _alias_name(alias):
+ return ''.join(tokens(alias))
+
 def model_match(vehicle, rule):
- text=tokens(' '.join(str(vehicle.get(k,'')) for k in ('make','model','trim','engine','fuel','_decoded_identity')))
+ words=_model_aliases(' '.join(str(vehicle.get(k,'')) for k in ('make','model','trim','engine','fuel','_decoded_identity')))
+ fits=lambda x:_alias_name(x) in words
  conditional=False
  for donor in rule['donors']:
-  if not donor['start']<=vehicle['year']<=donor['end'] or not alias_in(text,donor['model']): continue
-  if donor['model']=='PRIUS' and any(alias_in(text,x) for x in ('PRIUS C','PRIUS V','PLUG IN','PRIME')): continue
-  if donor.get('reject') and any(alias_in(text,x) for x in donor['reject'].split('|')): continue
+  if not donor['start']<=vehicle['year']<=donor['end'] or not fits(donor['model']): continue
+  if donor['model']=='PRIUS' and any(fits(x) for x in ('PRIUS C','PRIUS V','PLUG IN','PRIME')): continue
+  if donor.get('reject') and any(fits(x) for x in donor['reject'].split('|')): continue
   if donor.get('vin_prefixes') and vehicle['year']==donor['vin_prefix_year'] and str(vehicle.get('vin','')).upper().startswith(tuple(donor['vin_prefixes'])):
    return 'Hybrid VIN pattern matched · confirm part label'
-  if donor.get('must') and not any(alias_in(text,x) for x in donor['must'].split('|')):
+  if donor.get('must') and not any(fits(x) for x in donor['must'].split('|')):
    conditional=True
   else: return 'Donor model matched · confirm part label'
  return 'Verify engine or trim by VIN' if conditional else ''
