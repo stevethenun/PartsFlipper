@@ -1,12 +1,13 @@
-"""Validated in-yard sold observations. No external network calls."""
+"""Validated in-yard sold observations; the save operation is network-free."""
 from datetime import date
 
 from vehicle_first import oem_number
+import sale_references
 
 MAX_KEYS=1500
 MAX_SALES=30
 
-def save(target, state, payload, app):
+def _form(state, payload, app):
     if not isinstance(payload,dict) or not isinstance(payload.get('id'),str):
         raise ValueError('Choose a part first.')
     ident=payload['id']
@@ -28,22 +29,55 @@ def save(target, state, payload, app):
     sales=payload.get('sales')
     if not isinstance(sales,list) or len(sales) not in (2,3):
         raise ValueError('Enter two or three distinct sold listings.')
+    return ident, chosen, mode, on_donor, sales, details['window']
+
+def _amount_date(row, app, today, window):
+    if not isinstance(row,dict):
+        raise ValueError('Invalid sale.')
+    try:
+        sold=date.fromisoformat(str(row.get('sold_date','')))
+        amount=round(app.valid_number(row.get('price'),.01,100000),2)
+    except (TypeError,ValueError):
+        raise ValueError('Provide a valid sold date and actual USD item price.') from None
+    if isinstance(row.get('price'),bool) or not 0<=(today-sold).days<=window:
+        raise ValueError(f'Use non-future sales within the current {window}-day window.')
+    return amount, sold
+
+def prepare_shares(state, payload, app):
+    # Hosted calls this after auth and origin checks, outside the app lock.
+    if not isinstance(payload,dict) or not isinstance(payload.get('sales'),list):
+        return payload
+    if not any(isinstance(row,dict) and sale_references.short_url(row.get('url')) for row in payload['sales']):
+        return payload
+    _,_,_,_,sales,window=_form(state,payload,app)
+    today=app.now().date()
+    refs=[]
+    for row in sales:
+        _amount_date(row,app,today,window)
+        value=row.get('url')
+        ident=sale_references.item_id(value)
+        short=sale_references.short_url(value)
+        if not ident and not short:
+            raise ValueError(sale_references.DIRECT_HELP)
+        refs.append((ident,short))
+    if len(set(refs))!=len(refs):
+        raise ValueError('Use different sold listings for each row.')
+    return {**payload,'sales':[{**row,'url':sale_references.canonical(ident or sale_references.resolve_short(short))}
+                              for row,(ident,short) in zip(sales,refs)]}
+
+def save(target, state, payload, app):
+    ident,chosen,mode,on_donor,sales,window=_form(state,payload,app)
     clean={}
     today=app.now().date()
-    window=details['window']
     for row in sales:
-        if not isinstance(row,dict):raise ValueError('Invalid sale.')
-        item=app.ebay_item_id(row.get('url'))
-        if not item or item in clean:
-            raise ValueError('Use a different direct US eBay sold-listing link for each sale.')
-        try:
-            sold=date.fromisoformat(str(row.get('sold_date','')))
-            amount=round(app.valid_number(row.get('price'),.01,100000),2)
-        except (TypeError,ValueError):
-            raise ValueError('Provide a valid sold date and actual USD item price.') from None
-        if isinstance(row.get('price'),bool) or not 0<=(today-sold).days<=window:
-            raise ValueError(f'Use non-future sales within the current {window}-day window.')
-        clean[item]={'sold_date':sold.isoformat(),'price':amount,'status':'confirmed','url':'https://www.ebay.com/itm/'+item,
+        amount,sold=_amount_date(row,app,today,window)
+        item=sale_references.item_id(row.get('url'))
+        if not item:
+            if sale_references.short_url(row.get('url')): raise ValueError(sale_references.SHARE_HELP)
+            raise ValueError(sale_references.DIRECT_HELP)
+        if item in clean:
+            raise ValueError('Use different sold listings for each row.')
+        clean[item]={'sold_date':sold.isoformat(),'price':amount,'status':'confirmed','url':sale_references.canonical(item),
                      'notes':'Owner-entered actual sold item price; verify condition/variant','entry_source':'manual','entered_at':app.now().isoformat()}
     scope=chosen['scope_key']; existing=chosen['family_key']
     links={k:list(v) for k,v in target.get('phone_market_links',{}).items()}
@@ -74,7 +108,7 @@ def save(target, state, payload, app):
     if len(set(market)|set(bucket))>MAX_KEYS or len(links)>MAX_KEYS:
         raise ValueError('Saved part-price limit reached.')
     for k in bucket:
-        old={app.ebay_item_id(c['url']):c for c in market.get(k,{}).get('sales',[])}
+        old={sale_references.item_id(c.get('url')) or c.get('url'):c for c in market.get(k,{}).get('sales',[])}
         old.update(clean)
         market[k]={'sales':sorted(old.values(),key=lambda c:c['sold_date'],reverse=True)[:MAX_SALES],
                    'checked':today.isoformat()}

@@ -23,5 +23,7 @@ class BackgroundCompTest(unittest.TestCase):
             with self.assertRaises(StopIteration):app.scheduler()
         self.assertEqual(observed,[app.DAILY_COMP_FEED,app.SWEEP_FEED])
         self.assertEqual(state['comp_refresh']['rows'],1)
+        self.assertEqual(state['comp_refresh']['daily_rows'],1)
+        self.assertTrue(state['comp_refresh']['daily_success'])
         self.assertEqual(state['comp_refresh']['state'],'Daily comps file checked')
         self.assertTrue(any(c['url']==comp['url'] for c in state['comps']))

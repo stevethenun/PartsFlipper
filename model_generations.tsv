@@ -1,6 +1,8 @@
 # Model-year buckets for broad used-part research, not OEM interchange, generation compatibility or evidence.
 # Transition years with simultaneous old/new US production often stay exact-year fallbacks (e.g. F-150 2004, Silverado 2007 & 2019).
 # draft = editorial grouping, not independently verified; maker-anchored = OEM history confirms a launch/range anchor, not interchange.
+# research-bucket = use for narrower search only; a cut point within a generation is not proof of a redesign or interchange.
+# source-anchored = manufacturer-authored product history, order guide or product notice supports a change near that cut point.
 # make	model	first_US_model_year	last_US_model_year	confidence	source
 ACURA	CL	1997	1999	draft	-
 ACURA	CL	2001	2003	draft	-
@@ -61,7 +63,8 @@ BMW	X5	2000	2006	draft	-
 BMW	X5	2007	2013	draft	-
 BMW	X5	2014	2018	draft	-
 BMW	X5	2019	2026	draft	-
-BUICK	CENTURY	1982	1996	draft	-
+BUICK	CENTURY	1982	1988	research-bucket	-
+BUICK	CENTURY	1989	1996	research-bucket	-
 BUICK	CENTURY	1997	2005	draft	-
 BUICK	ENCLAVE	2008	2017	draft	-
 BUICK	ENCLAVE	2018	2024	draft	-
@@ -104,24 +107,29 @@ CADILLAC	SRX	2004	2009	draft	-
 CADILLAC	SRX	2010	2016	draft	-
 CADILLAC	XTS	2013	2019	draft	-
 CHEVROLET	ASTRO	1985	1994	draft	-
-CHEVROLET	ASTRO	1995	2005	draft	-
+CHEVROLET	ASTRO	1995	1999	research-bucket	-
+CHEVROLET	ASTRO	2000	2005	research-bucket	-
 CHEVROLET	AVALANCHE	2002	2006	draft	-
 CHEVROLET	AVALANCHE	2007	2013	draft	-
 CHEVROLET	AVEO	2004	2008	draft	-
 CHEVROLET	AVEO	2009	2011	draft	-
-CHEVROLET	BLAZER	1995	2005	draft	-
+CHEVROLET	BLAZER	1995	1999	research-bucket	-
+CHEVROLET	BLAZER	2000	2005	research-bucket	-
 CHEVROLET	BLAZER	2019	2025	draft	-
-CHEVROLET	CAMARO	1982	1992	draft	-
+CHEVROLET	CAMARO	1982	1986	research-bucket	-
+CHEVROLET	CAMARO	1987	1992	research-bucket	-
 CHEVROLET	CAMARO	1993	2002	draft	-
 CHEVROLET	CAMARO	2010	2015	draft	-
 CHEVROLET	CAMARO	2016	2024	draft	-
-CHEVROLET	CAPRICE	1977	1990	draft	-
+CHEVROLET	CAPRICE	1977	1983	research-bucket	-
+CHEVROLET	CAPRICE	1984	1990	research-bucket	-
 CHEVROLET	CAPRICE	1991	1996	draft	-
 CHEVROLET	CAPRICE	2011	2017	draft	-
 CHEVROLET	CAPTIVA SPORT	2012	2015	draft	-
 CHEVROLET	CAVALIER	1982	1987	draft	-
 CHEVROLET	CAVALIER	1988	1994	draft	-
-CHEVROLET	CAVALIER	1995	2005	draft	-
+CHEVROLET	CAVALIER	1995	1999	research-bucket	-
+CHEVROLET	CAVALIER	2000	2005	research-bucket	-
 CHEVROLET	COBALT	2005	2010	draft	-
 CHEVROLET	COLORADO	2004	2012	draft	-
 CHEVROLET	COLORADO	2015	2022	draft	-
@@ -134,13 +142,23 @@ CHEVROLET	EQUINOX	2010	2017	draft	-
 CHEVROLET	EQUINOX	2018	2024	draft	-
 CHEVROLET	EQUINOX	2025	2026	draft	-
 CHEVROLET	EXPRESS	1996	2002	draft	-
-CHEVROLET	EXPRESS	2003	2026	draft	-
+CHEVROLET	EXPRESS	2003	2009	source-anchored	https://www.theautochannel.com/news/2002/03/07/036855.html
+CHEVROLET	EXPRESS	2010	2014	research-bucket	-
+CHEVROLET	EXPRESS	2015	2020	research-bucket	-
+CHEVROLET	EXPRESS	2021	2026	research-bucket	-
 CHEVROLET	EXPRESS 1500	1996	2002	draft	-
-CHEVROLET	EXPRESS 1500	2003	2014	draft	-
+CHEVROLET	EXPRESS 1500	2003	2009	source-anchored	https://www.theautochannel.com/news/2002/03/07/036855.html
+CHEVROLET	EXPRESS 1500	2010	2014	research-bucket	-
 CHEVROLET	EXPRESS 2500	1996	2002	draft	-
-CHEVROLET	EXPRESS 2500	2003	2026	draft	-
+CHEVROLET	EXPRESS 2500	2003	2009	source-anchored	https://www.theautochannel.com/news/2002/03/07/036855.html
+CHEVROLET	EXPRESS 2500	2010	2014	research-bucket	-
+CHEVROLET	EXPRESS 2500	2015	2020	research-bucket	-
+CHEVROLET	EXPRESS 2500	2021	2026	research-bucket	-
 CHEVROLET	EXPRESS 3500	1996	2002	draft	-
-CHEVROLET	EXPRESS 3500	2003	2026	draft	-
+CHEVROLET	EXPRESS 3500	2003	2009	source-anchored	https://www.theautochannel.com/news/2002/03/07/036855.html
+CHEVROLET	EXPRESS 3500	2010	2014	research-bucket	-
+CHEVROLET	EXPRESS 3500	2015	2020	research-bucket	-
+CHEVROLET	EXPRESS 3500	2021	2026	research-bucket	-
 CHEVROLET	HHR	2006	2011	draft	-
 CHEVROLET	IMPALA	1994	1996	draft	-
 CHEVROLET	IMPALA	2000	2005	draft	-
@@ -157,22 +175,29 @@ CHEVROLET	MALIBU	2017	2025	draft	-
 CHEVROLET	MONTE CARLO	1995	1999	draft	-
 CHEVROLET	MONTE CARLO	2000	2005	draft	-
 CHEVROLET	MONTE CARLO	2006	2007	draft	-
-CHEVROLET	S 10	1982	1993	draft	-
-CHEVROLET	S 10	1994	2004	draft	-
-CHEVROLET	S10	1982	1993	draft	-
-CHEVROLET	S10	1994	2004	draft	-
-CHEVROLET	SILVERADO 1500	1999	2006	maker-anchored	https://news.chevrolet.com/newsroom.detail.html/Pages/topic/us/en/2026/jun/0626-historychevy-silverado.html
+CHEVROLET	S 10	1982	1987	research-bucket	-
+CHEVROLET	S 10	1988	1993	research-bucket	-
+CHEVROLET	S 10	1994	1998	research-bucket	-
+CHEVROLET	S 10	1999	2004	research-bucket	-
+CHEVROLET	S10	1982	1987	research-bucket	-
+CHEVROLET	S10	1988	1993	research-bucket	-
+CHEVROLET	S10	1994	1998	research-bucket	-
+CHEVROLET	S10	1999	2004	research-bucket	-
+CHEVROLET	SILVERADO 1500	1999	2002	source-anchored	https://news.gm.com/home.detail.html/Pages/topic/us/en/2024/dec/1216-silverado.html
+CHEVROLET	SILVERADO 1500	2003	2006	source-anchored	https://news.gm.com/home.detail.html/Pages/topic/us/en/2024/dec/1216-silverado.html
 CHEVROLET	SILVERADO 1500	2008	2013	draft	-
 CHEVROLET	SILVERADO 1500	2014	2018	draft	-
 CHEVROLET	SILVERADO 1500	2020	2026	draft	-
 CHEVROLET	SILVERADO 1500 CLASSIC	2007	2007	draft	-
 CHEVROLET	SILVERADO 1500 LD	2019	2019	draft	-
-CHEVROLET	SILVERADO 2500	1999	2006	draft	-
+CHEVROLET	SILVERADO 2500	1999	2002	research-bucket	-
+CHEVROLET	SILVERADO 2500	2003	2006	research-bucket	-
 CHEVROLET	SILVERADO 2500	2008	2010	draft	-
 CHEVROLET	SILVERADO 2500	2011	2014	draft	-
 CHEVROLET	SILVERADO 2500	2015	2019	draft	-
 CHEVROLET	SILVERADO 2500	2020	2026	draft	-
-CHEVROLET	SILVERADO 3500	2001	2006	draft	-
+CHEVROLET	SILVERADO 3500	2001	2002	research-bucket	-
+CHEVROLET	SILVERADO 3500	2003	2006	research-bucket	-
 CHEVROLET	SILVERADO 3500	2008	2010	draft	-
 CHEVROLET	SILVERADO 3500	2011	2014	draft	-
 CHEVROLET	SILVERADO 3500	2015	2019	draft	-
@@ -180,7 +205,8 @@ CHEVROLET	SILVERADO 3500	2020	2026	draft	-
 CHEVROLET	SONIC	2012	2020	draft	-
 CHEVROLET	SPARK	2013	2015	draft	-
 CHEVROLET	SPARK	2016	2022	draft	-
-CHEVROLET	SUBURBAN	1973	1991	draft	-
+CHEVROLET	SUBURBAN	1973	1981	research-bucket	-
+CHEVROLET	SUBURBAN	1982	1991	research-bucket	-
 CHEVROLET	SUBURBAN	1992	1999	draft	-
 CHEVROLET	SUBURBAN	2000	2006	draft	-
 CHEVROLET	SUBURBAN	2007	2014	draft	-
@@ -208,7 +234,8 @@ CHEVROLET	VOLT	2016	2019	draft	-
 CHRYSLER	200	2011	2014	draft	-
 CHRYSLER	200	2015	2017	draft	-
 CHRYSLER	300	2005	2010	draft	-
-CHRYSLER	300	2011	2023	draft	-
+CHRYSLER	300	2011	2014	research-bucket	-
+CHRYSLER	300	2015	2023	research-bucket	-
 CHRYSLER	ASPEN	2007	2009	draft	-
 CHRYSLER	CONCORDE	1993	1997	draft	-
 CHRYSLER	CONCORDE	1998	2004	draft	-
@@ -231,24 +258,30 @@ DODGE	CARAVAN	1984	1990	draft	-
 DODGE	CARAVAN	1991	1995	draft	-
 DODGE	CARAVAN	1996	2000	draft	-
 DODGE	CARAVAN	2001	2007	draft	-
-DODGE	CHALLENGER	2008	2023	draft	-
+DODGE	CHALLENGER	2008	2014	research-bucket	-
+DODGE	CHALLENGER	2015	2023	research-bucket	-
 DODGE	CHARGER	2006	2010	draft	-
-DODGE	CHARGER	2011	2023	draft	-
+DODGE	CHARGER	2011	2014	research-bucket	-
+DODGE	CHARGER	2015	2023	research-bucket	-
 DODGE	DAKOTA	1987	1996	draft	-
 DODGE	DAKOTA	1997	2004	draft	-
 DODGE	DAKOTA	2005	2011	draft	-
 DODGE	DART	2013	2016	draft	-
 DODGE	DURANGO	1998	2003	draft	-
 DODGE	DURANGO	2004	2009	draft	-
-DODGE	DURANGO	2011	2026	draft	-
+DODGE	DURANGO	2011	2013	research-bucket	-
+DODGE	DURANGO	2014	2020	research-bucket	-
+DODGE	DURANGO	2021	2026	research-bucket	-
 DODGE	GRAND CARAVAN	1987	1990	draft	-
 DODGE	GRAND CARAVAN	1991	1995	draft	-
 DODGE	GRAND CARAVAN	1996	2000	draft	-
 DODGE	GRAND CARAVAN	2001	2007	draft	-
-DODGE	GRAND CARAVAN	2008	2020	draft	-
+DODGE	GRAND CARAVAN	2008	2010	research-bucket	-
+DODGE	GRAND CARAVAN	2011	2020	research-bucket	-
 DODGE	INTREPID	1993	1997	draft	-
 DODGE	INTREPID	1998	2004	draft	-
-DODGE	JOURNEY	2009	2020	draft	-
+DODGE	JOURNEY	2009	2014	research-bucket	-
+DODGE	JOURNEY	2015	2020	research-bucket	-
 DODGE	MAGNUM	2005	2008	draft	-
 DODGE	NEON	1995	1999	draft	-
 DODGE	NEON	2000	2005	draft	-
@@ -256,16 +289,39 @@ DODGE	NITRO	2007	2012	draft	-
 DODGE	STRATUS	1995	2000	draft	-
 DODGE	STRATUS	2001	2006	draft	-
 FORD	CROWN VICTORIA	1992	1997	draft	-
-FORD	CROWN VICTORIA	1998	2011	draft	-
-FORD	E SERIES	1992	2007	draft	-
-FORD	E SERIES	2008	2026	draft	-
-FORD	E-150	1975	1991	draft	-
-FORD	E-150	1992	2014	draft	-
-FORD	E-250	1975	1991	draft	-
-FORD	E-250	1992	2014	draft	-
-FORD	E-350	1975	1991	draft	-
-FORD	E-350	1992	2026	draft	-
-FORD	E-450	1999	2026	draft	-
+FORD	CROWN VICTORIA	1998	2004	research-bucket	-
+FORD	CROWN VICTORIA	2005	2011	research-bucket	-
+FORD	E SERIES	1992	1996	research-bucket	-
+FORD	E SERIES	1997	2002	research-bucket	-
+FORD	E SERIES	2003	2007	research-bucket	-
+FORD	E SERIES	2008	2014	source-anchored	https://cvpi.club/library/2008%20Order%20Guide.pdf#page=268
+FORD	E SERIES	2015	2020	research-bucket	-
+FORD	E SERIES	2021	2026	source-anchored	https://media.ford.com/content/dam/fordmedia/North%20America/US/product/2021/e-series/2021-E-Series-TechSpecs.pdf
+FORD	E-150	1975	1983	research-bucket	-
+FORD	E-150	1984	1991	research-bucket	-
+FORD	E-150	1992	1996	research-bucket	-
+FORD	E-150	1997	2002	research-bucket	-
+FORD	E-150	2003	2007	research-bucket	-
+FORD	E-150	2008	2014	source-anchored	https://cvpi.club/library/2008%20Order%20Guide.pdf#page=268
+FORD	E-250	1975	1983	research-bucket	-
+FORD	E-250	1984	1991	research-bucket	-
+FORD	E-250	1992	1996	research-bucket	-
+FORD	E-250	1997	2002	research-bucket	-
+FORD	E-250	2003	2007	research-bucket	-
+FORD	E-250	2008	2014	source-anchored	https://cvpi.club/library/2008%20Order%20Guide.pdf#page=268
+FORD	E-350	1975	1983	research-bucket	-
+FORD	E-350	1984	1991	research-bucket	-
+FORD	E-350	1992	1996	research-bucket	-
+FORD	E-350	1997	2002	research-bucket	-
+FORD	E-350	2003	2007	research-bucket	-
+FORD	E-350	2008	2014	source-anchored	https://cvpi.club/library/2008%20Order%20Guide.pdf#page=268
+FORD	E-350	2015	2020	research-bucket	-
+FORD	E-350	2021	2026	source-anchored	https://media.ford.com/content/dam/fordmedia/North%20America/US/product/2021/e-series/2021-E-Series-TechSpecs.pdf
+FORD	E-450	1999	2002	research-bucket	-
+FORD	E-450	2003	2007	research-bucket	-
+FORD	E-450	2008	2014	source-anchored	https://cvpi.club/library/2008%20Order%20Guide.pdf#page=268
+FORD	E-450	2015	2020	research-bucket	-
+FORD	E-450	2021	2026	source-anchored	https://media.ford.com/content/dam/fordmedia/North%20America/US/product/2021/e-series/2021-E-Series-TechSpecs.pdf
 FORD	EDGE	2007	2014	draft	-
 FORD	EDGE	2015	2024	draft	-
 FORD	ESCAPE	2001	2007	draft	-
@@ -278,7 +334,8 @@ FORD	ESCORT	1997	2002	draft	-
 FORD	EXCURSION	2000	2005	draft	-
 FORD	EXPEDITION	1997	2002	draft	-
 FORD	EXPEDITION	2003	2006	draft	-
-FORD	EXPEDITION	2007	2017	draft	-
+FORD	EXPEDITION	2007	2011	research-bucket	-
+FORD	EXPEDITION	2012	2017	research-bucket	-
 FORD	EXPEDITION	2018	2024	draft	-
 FORD	EXPEDITION	2025	2026	draft	-
 FORD	EXPLORER	1991	1994	draft	-
@@ -316,7 +373,8 @@ FORD	F-350	2017	2022	draft	-
 FORD	F-350	2023	2026	draft	-
 FORD	FIESTA	2011	2019	draft	-
 FORD	FIVE HUNDRED	2005	2007	draft	-
-FORD	FLEX	2009	2019	draft	-
+FORD	FLEX	2009	2013	research-bucket	-
+FORD	FLEX	2014	2019	research-bucket	-
 FORD	FOCUS	2000	2007	draft	-
 FORD	FOCUS	2008	2011	draft	-
 FORD	FOCUS	2012	2018	draft	-
@@ -324,14 +382,17 @@ FORD	FREESTAR	2004	2007	draft	-
 FORD	FREESTYLE	2005	2007	draft	-
 FORD	FUSION	2006	2012	draft	-
 FORD	FUSION	2013	2020	draft	-
-FORD	MUSTANG	1979	1993	draft	-
-FORD	MUSTANG	1994	2004	draft	-
+FORD	MUSTANG	1979	1986	research-bucket	-
+FORD	MUSTANG	1987	1993	research-bucket	-
+FORD	MUSTANG	1994	1998	research-bucket	-
+FORD	MUSTANG	1999	2004	research-bucket	-
 FORD	MUSTANG	2005	2014	draft	-
 FORD	MUSTANG	2015	2023	draft	-
 FORD	MUSTANG	2024	2026	draft	-
 FORD	RANGER	1983	1992	draft	-
 FORD	RANGER	1993	1997	draft	-
-FORD	RANGER	1998	2011	draft	-
+FORD	RANGER	1998	2003	research-bucket	-
+FORD	RANGER	2004	2011	research-bucket	-
 FORD	RANGER	2019	2023	draft	-
 FORD	RANGER	2024	2026	draft	-
 FORD	TAURUS	1986	1991	draft	-
@@ -357,12 +418,30 @@ GMC	CANYON	2023	2026	draft	-
 GMC	ENVOY	1998	2000	draft	-
 GMC	ENVOY	2002	2009	draft	-
 GMC	ENVOY XL	2002	2006	draft	-
-GMC	JIMMY	1983	1994	draft	-
+GMC	JIMMY	1983	1988	research-bucket	-
+GMC	JIMMY	1989	1994	research-bucket	-
 GMC	JIMMY	1995	2001	draft	-
 GMC	SAFARI	1985	1994	draft	-
-GMC	SAFARI	1995	2005	draft	-
+GMC	SAFARI	1995	1999	research-bucket	-
+GMC	SAFARI	2000	2005	research-bucket	-
 GMC	SAVANA	1996	2002	draft	-
-GMC	SAVANA	2003	2026	draft	-
+GMC	SAVANA	2003	2009	source-anchored	https://www.theautochannel.com/news/2002/03/07/036855.html
+GMC	SAVANA	2010	2014	research-bucket	-
+GMC	SAVANA	2015	2020	research-bucket	-
+GMC	SAVANA	2021	2026	research-bucket	-
+GMC	SAVANA 1500	1996	2002	draft	-
+GMC	SAVANA 1500	2003	2009	source-anchored	https://www.theautochannel.com/news/2002/03/07/036855.html
+GMC	SAVANA 1500	2010	2014	research-bucket	-
+GMC	SAVANA 2500	1996	2002	draft	-
+GMC	SAVANA 2500	2003	2009	source-anchored	https://www.theautochannel.com/news/2002/03/07/036855.html
+GMC	SAVANA 2500	2010	2014	research-bucket	-
+GMC	SAVANA 2500	2015	2020	research-bucket	-
+GMC	SAVANA 2500	2021	2026	research-bucket	-
+GMC	SAVANA 3500	1996	2002	draft	-
+GMC	SAVANA 3500	2003	2009	source-anchored	https://www.theautochannel.com/news/2002/03/07/036855.html
+GMC	SAVANA 3500	2010	2014	research-bucket	-
+GMC	SAVANA 3500	2015	2020	research-bucket	-
+GMC	SAVANA 3500	2021	2026	research-bucket	-
 GMC	SIERRA 1500	1999	2006	draft	-
 GMC	SIERRA 1500	2008	2013	draft	-
 GMC	SIERRA 1500	2014	2018	draft	-
@@ -495,7 +574,8 @@ INFINITI	G37	2008	2013	draft	-
 INFINITI	I30	1996	1999	draft	-
 INFINITI	I30	2000	2001	draft	-
 INFINITI	M35	2006	2010	draft	-
-INFINITI	Q50	2014	2024	draft	-
+INFINITI	Q50	2014	2018	research-bucket	-
+INFINITI	Q50	2019	2024	research-bucket	-
 INFINITI	QX4	1997	2003	draft	-
 INFINITI	QX56	2004	2010	draft	-
 INFINITI	QX56	2011	2013	draft	-
@@ -503,7 +583,9 @@ INFINITI	QX60	2014	2020	draft	-
 INFINITI	QX60	2022	2026	draft	-
 ISUZU	RODEO	1991	1997	draft	-
 ISUZU	RODEO	1998	2004	draft	-
-JEEP	CHEROKEE	1984	2001	draft	-
+JEEP	CHEROKEE	1984	1989	research-bucket	-
+JEEP	CHEROKEE	1990	1996	research-bucket	-
+JEEP	CHEROKEE	1997	2001	research-bucket	-
 JEEP	CHEROKEE	2014	2023	draft	-
 JEEP	COMMANDER	2006	2010	draft	-
 JEEP	COMPASS	2007	2016	draft	-
@@ -516,11 +598,13 @@ JEEP	GRAND CHEROKEE	2023	2026	draft	-
 JEEP	GRAND CHEROKEE L	2021	2026	draft	-
 JEEP	LIBERTY	2002	2007	draft	-
 JEEP	LIBERTY	2008	2012	draft	-
-JEEP	PATRIOT	2007	2017	draft	-
+JEEP	PATRIOT	2007	2011	research-bucket	-
+JEEP	PATRIOT	2012	2017	research-bucket	-
 JEEP	RENEGADE	2015	2023	draft	-
 JEEP	WRANGLER	1987	1995	draft	-
 JEEP	WRANGLER	1997	2006	draft	-
-JEEP	WRANGLER	2007	2017	draft	-
+JEEP	WRANGLER	2007	2011	research-bucket	-
+JEEP	WRANGLER	2012	2017	research-bucket	-
 JEEP	WRANGLER	2019	2026	draft	-
 KIA	BORREGO	2009	2009	draft	-
 KIA	FORTE	2010	2013	draft	-
@@ -574,11 +658,13 @@ LEXUS	GX 470	2003	2009	draft	-
 LEXUS	IS 250	2006	2013	draft	-
 LEXUS	IS 250	2014	2015	draft	-
 LEXUS	IS 300	2001	2005	draft	-
-LEXUS	IS 300	2016	2026	draft	-
+LEXUS	IS 300	2016	2020	research-bucket	-
+LEXUS	IS 300	2021	2026	research-bucket	-
 LEXUS	LS 400	1990	1994	draft	-
 LEXUS	LS 400	1995	2000	draft	-
 LEXUS	LS 430	2001	2006	draft	-
-LEXUS	LS 460	2007	2017	draft	-
+LEXUS	LS 460	2007	2011	research-bucket	-
+LEXUS	LS 460	2012	2017	research-bucket	-
 LEXUS	RX	1999	2003	draft	-
 LEXUS	RX	2004	2009	draft	-
 LEXUS	RX	2010	2015	draft	-
@@ -606,14 +692,17 @@ LINCOLN	MKZ	2007	2012	draft	-
 LINCOLN	MKZ	2013	2020	draft	-
 LINCOLN	NAVIGATOR	1998	2002	draft	-
 LINCOLN	NAVIGATOR	2003	2006	draft	-
-LINCOLN	NAVIGATOR	2007	2017	draft	-
+LINCOLN	NAVIGATOR	2007	2011	research-bucket	-
+LINCOLN	NAVIGATOR	2012	2017	research-bucket	-
 LINCOLN	NAVIGATOR	2018	2024	draft	-
 LINCOLN	NAVIGATOR	2025	2026	draft	-
 LINCOLN	TOWN CAR	1981	1989	draft	-
 LINCOLN	TOWN CAR	1990	1997	draft	-
-LINCOLN	TOWN CAR	1998	2011	draft	-
+LINCOLN	TOWN CAR	1998	2004	research-bucket	-
+LINCOLN	TOWN CAR	2005	2011	research-bucket	-
 MAZDA	B SERIES	1994	1997	draft	-
-MAZDA	B SERIES	1998	2009	draft	-
+MAZDA	B SERIES	1998	2003	research-bucket	-
+MAZDA	B SERIES	2004	2009	research-bucket	-
 MAZDA	CX-5	2013	2016	draft	-
 MAZDA	CX-5	2017	2025	draft	-
 MAZDA	CX-7	2007	2012	draft	-
@@ -633,7 +722,8 @@ MAZDA	MPV	2000	2006	draft	-
 MAZDA	MX-5	1990	1997	draft	-
 MAZDA	MX-5	1999	2005	draft	-
 MAZDA	MX-5	2006	2015	draft	-
-MAZDA	MX-5	2016	2026	draft	-
+MAZDA	MX-5	2016	2020	research-bucket	-
+MAZDA	MX-5	2021	2026	research-bucket	-
 MAZDA	PROTEGE	1990	1994	draft	-
 MAZDA	PROTEGE	1995	1998	draft	-
 MAZDA	PROTEGE	1999	2003	draft	-
@@ -661,9 +751,11 @@ MERCEDES BENZ	S CLASS	2000	2006	draft	-
 MERCEDES BENZ	S CLASS	2007	2013	draft	-
 MERCEDES BENZ	S CLASS	2014	2020	draft	-
 MERCEDES BENZ	S CLASS	2021	2026	draft	-
-MERCURY	GRAND MARQUIS	1975	1991	draft	-
+MERCURY	GRAND MARQUIS	1975	1982	research-bucket	-
+MERCURY	GRAND MARQUIS	1983	1991	research-bucket	-
 MERCURY	GRAND MARQUIS	1992	1997	draft	-
-MERCURY	GRAND MARQUIS	1998	2011	draft	-
+MERCURY	GRAND MARQUIS	1998	2004	research-bucket	-
+MERCURY	GRAND MARQUIS	2005	2011	research-bucket	-
 MERCURY	MARINER	2005	2007	draft	-
 MERCURY	MARINER	2008	2011	draft	-
 MERCURY	MILAN	2006	2011	draft	-
@@ -678,7 +770,8 @@ MERCURY	SABLE	2000	2005	draft	-
 MERCURY	SABLE	2008	2009	draft	-
 MINI	COOPER	2002	2006	draft	-
 MINI	COOPER	2007	2013	draft	-
-MINI	COOPER	2014	2024	draft	-
+MINI	COOPER	2014	2018	research-bucket	-
+MINI	COOPER	2019	2024	research-bucket	-
 MINI	COUNTRYMAN	2011	2016	draft	-
 MINI	COUNTRYMAN	2017	2024	draft	-
 MINI	COUNTRYMAN	2025	2026	draft	-
@@ -695,23 +788,28 @@ MITSUBISHI	LANCER	2002	2007	draft	-
 MITSUBISHI	LANCER	2008	2017	draft	-
 MITSUBISHI	MIRAGE	1993	1996	draft	-
 MITSUBISHI	MIRAGE	1997	2002	draft	-
-MITSUBISHI	MIRAGE	2014	2024	draft	-
+MITSUBISHI	MIRAGE	2014	2018	research-bucket	-
+MITSUBISHI	MIRAGE	2019	2024	research-bucket	-
 MITSUBISHI	OUTLANDER	2003	2006	draft	-
 MITSUBISHI	OUTLANDER	2007	2013	draft	-
 MITSUBISHI	OUTLANDER	2014	2020	draft	-
 MITSUBISHI	OUTLANDER	2022	2026	draft	-
-MITSUBISHI	OUTLANDER SPORT	2011	2026	draft	-
+MITSUBISHI	OUTLANDER SPORT	2011	2018	research-bucket	-
+MITSUBISHI	OUTLANDER SPORT	2019	2026	research-bucket	-
 NISSAN	ALTIMA	1993	1997	maker-anchored	https://usa.nissannews.com/en-US/releases/nissan-altima-heritage-five-generations-5-6-million-sold%3E
 NISSAN	ALTIMA	1998	2001	maker-anchored	https://usa.nissannews.com/en-US/releases/nissan-altima-heritage-five-generations-5-6-million-sold%3E
 NISSAN	ALTIMA	2002	2006	maker-anchored	https://usa.nissannews.com/en-US/releases/nissan-altima-heritage-five-generations-5-6-million-sold%3E
 NISSAN	ALTIMA	2007	2012	maker-anchored	https://usa.nissannews.com/en-US/releases/nissan-altima-heritage-five-generations-5-6-million-sold%3E
 NISSAN	ALTIMA	2013	2018	maker-anchored	https://usa.nissannews.com/en-US/releases/nissan-altima-heritage-five-generations-5-6-million-sold%3E
 NISSAN	ALTIMA	2019	2026	maker-anchored	https://usa.nissannews.com/en-US/releases/us-2019-nissan-altima-press-kit
-NISSAN	ARMADA	2004	2015	draft	-
+NISSAN	ARMADA	2004	2009	research-bucket	-
+NISSAN	ARMADA	2010	2015	research-bucket	-
 NISSAN	ARMADA	2017	2024	draft	-
 NISSAN	ARMADA	2025	2026	draft	-
 NISSAN	FRONTIER	1998	2004	draft	-
-NISSAN	FRONTIER	2005	2019	draft	-
+NISSAN	FRONTIER	2005	2008	research-bucket	-
+NISSAN	FRONTIER	2009	2013	research-bucket	-
+NISSAN	FRONTIER	2014	2019	research-bucket	-
 NISSAN	FRONTIER	2022	2026	draft	-
 NISSAN	JUKE	2011	2017	draft	-
 NISSAN	KICKS	2018	2024	draft	-
@@ -748,14 +846,16 @@ NISSAN	SENTRA	2000	2006	draft	-
 NISSAN	SENTRA	2007	2012	draft	-
 NISSAN	SENTRA	2013	2019	draft	-
 NISSAN	SENTRA	2020	2025	draft	-
-NISSAN	TITAN	2004	2015	draft	-
+NISSAN	TITAN	2004	2009	research-bucket	-
+NISSAN	TITAN	2010	2015	research-bucket	-
 NISSAN	TITAN	2017	2024	draft	-
 NISSAN	VERSA	2007	2011	draft	-
 NISSAN	VERSA	2012	2019	draft	-
 NISSAN	VERSA	2020	2026	draft	-
 NISSAN	VERSA NOTE	2014	2019	draft	-
 NISSAN	XTERRA	2000	2004	draft	-
-NISSAN	XTERRA	2005	2015	draft	-
+NISSAN	XTERRA	2005	2009	research-bucket	-
+NISSAN	XTERRA	2010	2015	research-bucket	-
 OLDSMOBILE	ALERO	1999	2004	draft	-
 OLDSMOBILE	BRAVADA	1991	1994	draft	-
 OLDSMOBILE	BRAVADA	1996	2001	draft	-
@@ -795,7 +895,8 @@ RAM	RAM 3500	2010	2018	draft	-
 RAM	RAM 3500	2019	2026	draft	-
 SAAB	9 3	1999	2002	draft	-
 SAAB	9 3	2003	2011	draft	-
-SAAB	9 5	1999	2009	draft	-
+SAAB	9 5	1999	2003	research-bucket	-
+SAAB	9 5	2004	2009	research-bucket	-
 SAAB	9 5	2010	2011	draft	-
 SATURN	AURA	2007	2009	draft	-
 SATURN	ION	2003	2007	draft	-
@@ -860,7 +961,9 @@ TOYOTA	4RUNNER	1984	1989	draft	-
 TOYOTA	4RUNNER	1990	1995	draft	-
 TOYOTA	4RUNNER	1996	2002	draft	-
 TOYOTA	4RUNNER	2003	2009	draft	-
-TOYOTA	4RUNNER	2010	2024	draft	-
+TOYOTA	4RUNNER	2010	2013	source-anchored	https://pressroom.toyota.com/2014-4runner-design-match-off-road-heritage/
+TOYOTA	4RUNNER	2014	2019	source-anchored	https://pressroom.toyota.com/2014-4runner-design-match-off-road-heritage/
+TOYOTA	4RUNNER	2020	2024	source-anchored	https://pressroom.toyota.com/the-adventurer-toyota-4runner-gains-new-safety-and-multimedia-tech-for-2020/
 TOYOTA	4RUNNER	2025	2026	draft	-
 TOYOTA	AVALON	1995	1999	draft	-
 TOYOTA	AVALON	2000	2004	draft	-
@@ -914,7 +1017,8 @@ TOYOTA	RAV4	2013	2018	draft	-
 TOYOTA	RAV4	2019	2025	draft	-
 TOYOTA	RAV4	2026	2026	draft	-
 TOYOTA	SEQUOIA	2001	2007	draft	-
-TOYOTA	SEQUOIA	2008	2022	draft	-
+TOYOTA	SEQUOIA	2008	2017	research-bucket	-
+TOYOTA	SEQUOIA	2018	2022	research-bucket	-
 TOYOTA	SEQUOIA	2023	2026	draft	-
 TOYOTA	SIENNA	1998	2003	draft	-
 TOYOTA	SIENNA	2004	2010	draft	-
@@ -923,17 +1027,20 @@ TOYOTA	SIENNA	2021	2026	draft	-
 TOYOTA	SOLARA	1999	2003	draft	-
 TOYOTA	SOLARA	2004	2008	draft	-
 TOYOTA	TACOMA	1995	2004	draft	-
-TOYOTA	TACOMA	2005	2015	draft	-
+TOYOTA	TACOMA	2005	2011	source-anchored	https://pressroom.toyota.com/2012-toyota-tacoma-exterior-interior-entune/
+TOYOTA	TACOMA	2012	2015	source-anchored	https://pressroom.toyota.com/2012-toyota-tacoma-exterior-interior-entune/
 TOYOTA	TACOMA	2016	2023	draft	-
 TOYOTA	TACOMA	2024	2026	draft	-
 TOYOTA	TUNDRA	2000	2006	draft	-
-TOYOTA	TUNDRA	2007	2021	draft	-
+TOYOTA	TUNDRA	2007	2013	source-anchored	https://pressroom.toyota.com/2014-toyota-tundra-new-design-inside-out-value/
+TOYOTA	TUNDRA	2014	2021	source-anchored	https://pressroom.toyota.com/2014-toyota-tundra-new-design-inside-out-value/
 TOYOTA	TUNDRA	2022	2026	draft	-
 TOYOTA	VENZA	2009	2015	draft	-
 TOYOTA	VENZA	2021	2024	draft	-
 TOYOTA	YARIS	2007	2011	draft	-
 TOYOTA	YARIS	2012	2018	draft	-
-VOLKSWAGEN	BEETLE	1998	2010	draft	-
+VOLKSWAGEN	BEETLE	1998	2003	research-bucket	-
+VOLKSWAGEN	BEETLE	2004	2010	research-bucket	-
 VOLKSWAGEN	BEETLE	2012	2019	draft	-
 VOLKSWAGEN	GOLF	1999	2006	draft	-
 VOLKSWAGEN	GOLF	2010	2014	draft	-
@@ -968,8 +1075,13 @@ VOLVO	XC60	2010	2017	draft	-
 VOLVO	XC60	2018	2026	draft	-
 VOLVO	XC70	2003	2007	draft	-
 VOLVO	XC70	2008	2016	draft	-
-VOLVO	XC90	2003	2014	draft	-
-VOLVO	XC90	2016	2026	draft	-
-CHEVROLET	C/K 1500	1988	1998	draft	-
-CHEVROLET	C/K 2500	1988	1998	draft	-
-CHEVROLET	C/K 3500	1988	1998	draft	-
+VOLVO	XC90	2003	2008	research-bucket	-
+VOLVO	XC90	2009	2014	research-bucket	-
+VOLVO	XC90	2016	2020	research-bucket	-
+VOLVO	XC90	2021	2026	research-bucket	-
+CHEVROLET	C/K 1500	1988	1992	research-bucket	-
+CHEVROLET	C/K 1500	1993	1998	research-bucket	-
+CHEVROLET	C/K 2500	1988	1992	research-bucket	-
+CHEVROLET	C/K 2500	1993	1998	research-bucket	-
+CHEVROLET	C/K 3500	1988	1992	research-bucket	-
+CHEVROLET	C/K 3500	1993	1998	research-bucket	-

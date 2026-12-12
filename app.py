@@ -5,7 +5,9 @@ from functools import lru_cache
 import premium
 import sweep
 import vehicle_first
+import search_terms
 import phone_sales
+import research_list
 from html.parser import HTMLParser
 from urllib.request import Request, urlopen
 from urllib.parse import urlencode, urlparse
@@ -31,11 +33,12 @@ MAX_SELECTED=6
 DIR_CACHE={}
 DIR_LOCK=threading.Lock()
 PRICE_URL='https://upullrparts.com/part-pricing/'
-DEFAULTS={'origin':os.environ.get('FLIPPER_ORIGIN','Twin Cities, Minnesota, USA'),'budget':300,'tax':7.5,'fee':13.6,'order_fee':.4,'return_reserve':8,'minimum_profit':15,'minimum_roi':40,'max_age':30,'max_per_rule':2,'fresh_comps_days':90,'vehicle_sold_days':60,'allow_estimates':True,'confirmed_only':False,'start':'06:30','end':'19:00','out_east':150,'out_rose':150,'between':65,'back_east':150,'back_rose':150,'fuel':45,'admission':3.18,'lunch':30,'interval_hours':6,'monitor':False,'last_entry':'16:30','open':'09:00','close':'17:00','comps_feed':'','trip_date':''}
+DEFAULTS={'origin':os.environ.get('FLIPPER_ORIGIN','Twin Cities, Minnesota, USA'),'budget':300,'tax':7.5,'fee':13.6,'order_fee':.4,'return_reserve':8,'minimum_profit':15,'minimum_roi':40,'max_age':30,'max_per_rule':2,'fresh_comps_days':90,'sold_days':90,'allow_estimates':True,'confirmed_only':False,'start':'06:30','end':'19:00','out_east':150,'out_rose':150,'between':65,'back_east':150,'back_rose':150,'fuel':45,'admission':3.18,'lunch':30,'interval_hours':6,'monitor':False,'last_entry':'16:30','open':'09:00','close':'17:00','comps_feed':'','trip_date':''}
 LOCK=threading.RLock(); SCAN=threading.Lock(); RUNNING=False
 
 def load(p): return json.loads(p.read_text(encoding='utf-8'))
 RULES=load(ROOT/'rules.json')+load(ROOT/'premium_rules.json')+load(ROOT/'quick_rules.json')+load(ROOT/'donor_rules.json')
+for _rule in RULES: _rule['search']=search_terms.rule_query(_rule)
 STATEFILE=DATA/'state.json'
 def initial():
  return {'settings':DEFAULTS.copy(),'vehicles':load(ROOT/'seed_inventory.json'),'comps':load(ROOT/'seed_comps.json'),'prices':{},'status':{y:{'state':'Research snapshot (partial)','count':0,'last_success':''} for y in YARDS},'pricing_status':'Published baseline prices; not yet refreshed','log':[],'scan_at':'','picks':{},'ledger':[]}
@@ -452,6 +455,18 @@ def with_sale_photo(comp):
  photo=ebay_photo_url(comp.get('photo_url')) or ebay_photo_url(SOLD_PHOTOS.get(item))
  return {**comp,'photo_url':photo} if photo else comp
 
+def store_owner_phone_sales(payload):
+ with LOCK:
+  prior={field:STATE.get(field,{}) for field in ('phone_market','phone_market_links','phone_fit')}
+  updated=prior.copy()
+  count=phone_sales.save(updated,STATE,payload,__import__(__name__))
+  STATE.update(updated)
+  try: save()
+  except OSError:
+   STATE.update(prior)
+   raise
+ return count
+
 def normalize_comp(r):
  rid=str(r['rule_id']).strip(); date=iso_date(str(r['sold_date'])); status=str(r.get('status','confirmed')).strip().lower(); url=str(r.get('url','')).strip()
  if rid not in {x['id'] for x in RULES}: raise ValueError('Unknown rule: '+rid)
@@ -608,7 +623,10 @@ def refresh_comps():
   count=0
   try:
    if DAILY_COMP_FEED:
-    count+=import_comps(fetch(DAILY_COMP_FEED,robots=False),skip_unrecognized_rules=True)
+    daily_rows=import_comps(fetch(DAILY_COMP_FEED,robots=False),skip_unrecognized_rules=True)
+    count+=daily_rows
+    with LOCK:
+     STATE['comp_refresh'].update(daily_success=now().isoformat(),daily_rows=daily_rows); save()
    if inbox.exists(): count+=import_comps(inbox.read_text(encoding='utf-8-sig'))
    if opts['comps_feed']:
     headers={}; token=os.getenv('FLIPPER_FEED_TOKEN')
@@ -703,7 +721,7 @@ def match(v,r):
  text=' '.join([v.get('make',''),v['model'],v.get('_decoded_identity','')]).upper()
  return bool(legacy_model_pattern(r['model']).search(text))
 
-def sold_link(q): return 'https://www.ebay.com/sch/i.html?'+urlencode({'_nkw':q,'LH_Sold':1,'LH_Complete':1,'_sop':13})
+def sold_link(q): return 'https://www.ebay.com/sch/i.html?'+urlencode({'_nkw':search_terms.simplify(q),'LH_Sold':1,'LH_Complete':1,'_sop':13})
 def age(date,day): return (day-dt.date.fromisoformat(date)).days
 
 CHECK_RESULTS = {'part_found', 'part_gone', 'car_gone', 'undo'}
@@ -778,7 +796,7 @@ def opportunities(s, state=None, donor_lookup=False):
    cost=local if local is not None else state['prices'].get(r['pricekey'],r['cost']) if legacy else reference['base']+reference['core'] if reference is not None else r['cost']; landed=round(cost*(1 if local is None and reference and reference['tax_included'] else 1+s['tax']/100),2); fee=round(sale*s['fee']/100+s['order_fee'],2); reserve=round(sale*s['return_reserve']/100,2)
    profit=round(sale-landed-r['shipping']-fee-reserve,2); roi=round(100*profit/landed,1)
    score=round(profit*confidence*(1+max(0,7-days)*.015)/(1+r['minutes']/90),3)
-   ident=v['yard']+'|'+vehicle_key(v)+'|'+r['id']; query=r['query'].replace('{year}',str(v['year'])).replace('{make}',v.get('make','')).replace('{model}',v['model']) if r['model']!='*' else f"{v['year']} {v.get('make','')} {v['model']} owner manual OEM"
+   ident=v['yard']+'|'+vehicle_key(v)+'|'+r['id']; query=search_terms.rule_query(r,v.get('make',''),v['model']) if r['model']!='*' else f"{v.get('make','')} {v['model']} owner manual"
    picked=state['picks'].get(ident,'')
    stale=not premium.timely(state['status'].get(v['yard'],{}),now()) or v.get('research_snapshot',False)
    result.append(dict(id=ident,rule_id=r['id'],yard=v['yard'],vehicle=f"{v['year']} {v['model']}",vin=v['vin'],inventory_ref=v.get('inventory_ref',''),row=v['row'],color=v['color'],added=v['added'],age=days,part=r['part'],cost=cost,landed=round(landed,2),sale=sale,shipping=r['shipping'],fees=round(fee,2),reserve=round(reserve,2),profit=profit,roi=roi,score=score,minutes=r['minutes'],tools=r['tools'],location=r['location'],check=r['check'],evidence=evidence,comps=sorted(comps,key=lambda x:x['sold_date'],reverse=True),confirmed=len(confirmed),count=len(usable),latest=max((c['sold_date'] for c in usable),default=''),sold_url=sold_link(query),picked=picked,local_only=r.get('local_only',False),research_snapshot=stale,inventory_source=v.get('source',''),source_url=v.get('source_url',YARDS[v['yard']]['url']),catalog_price=reference if local is None else None,official_price_url=YARDS[v['yard']].get('pricing',PRICE_URL),price_source='User-entered local price' if local is not None else ('Refreshed Minnesota label' if r['pricekey'] in state['prices'] else 'Minnesota baseline / verify checkout') if legacy else (('Published catalog: '+reference['label']+' (checked '+reference['date']+'; core included, confirm fees)') if reference is not None else 'UNKNOWN local price — Minnesota fallback, research only'),price_known=price_known,eligible=bool(usable) and price_known and not r.get('local_only') and not stale and profit>=s['minimum_profit'] and roi>=s['minimum_roi'] and picked not in ('purchased','skip')))
@@ -856,7 +874,7 @@ def premium_watchlist(s,state,day,donor_lookup=False):
   if s['confirmed_only']: comps=[c for c in comps if c['status']=='confirmed']
   recent=[c for c in comps if age(c['sold_date'],day)<=window]
   m=premium.market(recent,r['shipping'],s,r['return_floor'],r.get('min_net',premium.TARGET_NET))
-  result.append({**r,'market':m,'recent_observations':len(recent),'sold_url':sold_link(r['query']),
+  result.append({**r,'market':m,'recent_observations':len(recent),'sold_url':sold_link(search_terms.rule_query(r)),
    'window':window,'latest_samples':sorted(premium.usable_comps(comps),key=lambda c:c['sold_date'],reverse=True)[:3]})
  return sorted(result,key=lambda r:(bool(r['market'] and r['market']['repeats']>=premium.MIN_REPEATS),
      r['market']['checkout_cap'] if r['market'] else 0,r['market']['repeats'] if r['market'] else 0),reverse=True)
@@ -1190,7 +1208,7 @@ def validated_settings(p, current):
     if not isinstance(v,bool): raise ValueError('Boolean required: '+k)
     s[k]=v
    elif isinstance(DEFAULTS[k],(float,int)):
-    ranges={'interval_hours':(1,168),'tax':(0,30),'fee':(0,50),'return_reserve':(0,50),'max_age':(1,3650),'max_per_rule':(1,20),'fresh_comps_days':(1,1095),'vehicle_sold_days':(60,90),'minimum_roi':(0,1000),'budget':(0,50000),'minimum_profit':(0,5000)}
+    ranges={'interval_hours':(1,168),'tax':(0,30),'fee':(0,50),'return_reserve':(0,50),'max_age':(1,3650),'max_per_rule':(1,20),'fresh_comps_days':(1,1095),'sold_days':(30,90),'minimum_roi':(0,1000),'budget':(0,50000),'minimum_profit':(0,5000)}
     n=valid_number(v,*ranges.get(k,(0,2000))); s[k]=int(n) if isinstance(DEFAULTS[k],int) else n
    else: s[k]=str(v)[:1000]
   for k in ('start','end','open','close','last_entry'):
@@ -1230,9 +1248,16 @@ class Handler(BaseHTTPRequestHandler):
    try: self.send(vehicle_detail(STATE,q.get('yard',[''])[0],q.get('id',[''])[0]))
    except ValueError as e: self.send({'error':str(e)},code=400)
    except LookupError as e: self.send({'error':str(e)},code=404)
+  elif path=='/api/vehicle-research':
+   self.serve_vehicle_research(STATE)
   elif path=='/api/state': self.send(view())
   elif path=='/api/export': self.send(view(),filename='flipper-snapshot.json')
   else: self.send({'error':'Not found'},code=404)
+ def serve_vehicle_research(self,state):
+  from urllib.parse import parse_qs
+  q=parse_qs(urlparse(self.path).query,keep_blank_values=True)
+  try: self.send(research_list.page(vehicle_pipeline(state),q))
+  except ValueError as e: self.send({'error':str(e)},code=400)
  def do_POST(self):
   try:
    # Hosted handler validates origin before calling this method.
@@ -1256,16 +1281,7 @@ class Handler(BaseHTTPRequestHandler):
      r=normalize_comp(p); output=io.StringIO(); w=csv.DictWriter(output,fieldnames=list(r)); w.writeheader(); w.writerow(r); count=import_comps(output.getvalue())
     log(f'Imported {count} sold comparable(s)')
    elif path=='/api/vehicle-sales':
-    with LOCK:
-     prior={field:STATE.get(field,{}) for field in ('phone_market','phone_market_links','phone_fit')}
-     updated=prior.copy()
-     count=phone_sales.save(updated,STATE,p,__import__(__name__))
-     STATE.update(updated)
-     try: save()
-     except OSError:
-      STATE.update(prior)
-      raise
-    return self.send({'ok':True,'count':count})
+    return self.send({'ok':True,'count':store_owner_phone_sales(p)})
    elif path=='/api/yard-check':
     with LOCK:
      updated={'yard_checks':STATE.get('yard_checks',{})}

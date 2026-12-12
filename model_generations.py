@@ -73,6 +73,13 @@ def _model(make, model, series='', trim=''):
     if make and model.startswith(make+' ') and not (make=='MAZDA' and model[6:].split()[0] in ('2','3','5','6')):
         model = model[len(make)+1:]
     model = re.sub(r'\s+(PICKUP|UTILITY VEHICLE|SEDAN|4DR|2DR)$','',model)
+    van=re.fullmatch(r'(EXPRESS|SAVANA)(?:\s+(1500|2500|3500))?(?:\s+(?:VAN|CARGO|PASSENGER|CUTAWAY))?',model)
+    if van and make in ('','CHEVROLET','GMC'):
+        name,size=van.groups()
+        valid_make='CHEVROLET' if name=='EXPRESS' else 'GMC'
+        if make in ('',valid_make):
+            size=size or next(iter(re.findall(r'(?<![0-9])(1500|2500|3500)(?![0-9])',series)),None)
+            return f'{name} {size}' if size else name
     model = MAKE_MODEL_ALIASES.get((make,model),MODEL_ALIASES.get(model,model))
     if make=='FORD' and model=='F SERIES' and re.search(r'(?<![0-9])(150|250|350|450)(?![0-9])',series):
         return 'F-'+re.search(r'(?<![0-9])(150|250|350|450)(?![0-9])',series)[1]
@@ -91,7 +98,9 @@ def _model(make, model, series='', trim=''):
             return 'F-150 HERITAGE'
         p=re.fullmatch(r'F\s*(150|250|350|450)(?:\s+SUPER DUTY)?',model)
         if p: return 'F-'+p[1]
-        p=re.fullmatch(r'E\s*(150|250|350|450)(?:\s+ECONOLINE)?',model)
+        p=re.fullmatch(r'(?:ECONOLINE )?E\s*(150|250|350|450)(?:\s+(?:ECONOLINE|SUPER DUTY|CLUB WAGON|CUTAWAY|VAN|WAGON))*',model)
+        if not p and model in ('E SERIES','ECONOLINE'):
+            p=re.search(r'(?:^|\s)E?\s*(150|250|350|450)(?:\s|$)',series+' '+trim)
         if p: return 'E-'+p[1]
     if make=='LEXUS':
         p=re.fullmatch(r'(RX|ES|GS|IS|LS|GX|LX|NX|UX|SC|RC)\s*([0-9]{3}[A-Z]?)',model)
@@ -134,7 +143,7 @@ def identity(v,profile=None):
         # VIN decodes can omit the useful submodel; enrich from the named listing without
         # replacing an explicit decoded submodel with conflicting text.
         raw=_model(p_make,raw_model)
-        if model in ('SILVERADO','SIERRA','RX','ES','GS','IS','LS','GX','LX','F SERIES','E SERIES') and (
+        if model in ('SILVERADO','SIERRA','RX','ES','GS','IS','LS','GX','LX','F SERIES','E SERIES','EXPRESS','SAVANA') and (
             raw.startswith(model+' ') or (model in ('F SERIES','E SERIES') and raw.startswith(model[0]+'-'))):
             model=raw
         if p_make in ('DODGE','RAM') and model=='RAM':
@@ -150,7 +159,9 @@ def identity(v,profile=None):
             size=re.fullmatch(r'(?:C/K |C K |C |K )?(1500|2500|3500)(?: SERIES)?',raw)
             compact=re.fullmatch(r'[CK](1500|2500|3500)',raw)
             if size or compact: model='C/K '+(size or compact)[1]
-            elif raw in ('EXPRESS','TAHOE','SUBURBAN'): model=raw
+            elif raw=='EXPRESS' or raw.startswith('EXPRESS '):
+                model=_model(p_make,raw,clean(profile.get('series')))
+            elif raw in ('TAHOE','SUBURBAN'): model=raw
         return (('RAM' if model.startswith('RAM ') and p_make in ('DODGE','RAM') else p_make),model)
     if '/' in raw_model:
         return raw_make if raw_make!='UNKNOWN' else '',raw_model
@@ -158,6 +169,8 @@ def identity(v,profile=None):
     make=raw_make if raw_make not in ('','UNKNOWN') else UNIQUE_MAKE.get(model,'')
     if not make and model.startswith('SILVERADO '): make='CHEVROLET'
     if not make and model.startswith('SIERRA '): make='GMC'
+    if not make and (model=='EXPRESS' or model.startswith('EXPRESS ')): make='CHEVROLET'
+    if not make and (model=='SAVANA' or model.startswith('SAVANA ')): make='GMC'
     if model.startswith('RAM ') and make in ('DODGE','RAM',''): make='RAM'
     return make,model or 'UNKNOWN'
 
@@ -175,6 +188,7 @@ def table():
         first,end=int(first),int(end)
         k=(make,model)
         if first>end or first<=last.get(k,0): raise ValueError(f'Overlapping or invalid range on row {i}')
+        if end-first+1>10: raise ValueError(f'Research range exceeds ten model years on row {i}')
         last[k]=end
         out[k].append((first,end,confidence,'' if source=='-' else source))
     return dict(out)

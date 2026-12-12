@@ -43,6 +43,15 @@ def equipment(v):
     front=front or (prius and y<=2018)
     rear=not front and (has(drive,('RWD','REAR WHEEL','AWD','ALL WHEEL','4WD','4X4','4 WHEEL')))
     four=not front and has(drive,('AWD','ALL WHEEL','4WD','4X4','4 WHEEL'))
+    # Require a selectable mechanical 4WD system, not just a marketing
+    # badge. Generic 4x4 is accepted only for known pickup/utility lines
+    # whose listed 4x4 variants offer a selectable two-wheel mode.
+    part_time_declared=bool(re.search(r'\b(?:PART TIME|SELECTABLE)\b',drive))
+    excluded_4x4=has(drive,('AWD','ALL WHEEL','FULL TIME','PERMANENT','4X2','2WD')) or has(trim,('DENALI','LIMITED','ESCALADE','SRT','TRACKHAWK','ALTITUDE'))
+    documented_4x4=bool(re.search(r'\b(?:SILVERADO|SIERRA|F ?150|F ?250|F ?350|F ?450|RANGER|TACOMA|TUNDRA|COLORADO|CANYON|FRONTIER|TITAN|RAM (?:1500|2500|3500)|WRANGLER|GLADIATOR|BRONCO|X ?TERRA|SEQUOIA|TAHOE|SUBURBAN|EXPEDITION)\b',identity))
+    truck_or_suv=pickup or documented_4x4 or has(body,('SPORT UTILITY','SUV','MULTIPURPOSE'))
+    crossover=has(identity,('BRONCO SPORT','RAV4','CR V','HIGHLANDER','PILOT','EQUINOX','TRAVERSE','ACADIA','ESCAPE','EXPLORER','TRAILBLAZER',' ROGUE','MURANO',' RX','NX ','OUTBACK','FORESTER','CX 5','CX 9','TUCSON','SPORTAGE'))
+    part_time=four and truck_or_suv and not (excluded_4x4 or crossover or hybrid or electric) and (part_time_declared or documented_4x4)
     light=not has(body,('MOTORCYCLE','INCOMPLETE','BUS','TRAILER','LOW SPEED'))
     explicit_eps=n(profile.get('steering_type')) in ('ELECTRIC','ELECTRIC POWER STEERING','EPS')
     eps=explicit_eps or full or electric or (('COROLLA' in identity and y>=2009) or ('CIVIC' in identity and y>=2012))
@@ -60,7 +69,7 @@ def equipment(v):
       'combustion-ac':combustion and not hybrid,
       'automatic':combustion and 'MANUAL' not in trans,
       'manual':combustion and not hybrid and 'AUTOMATIC' not in trans,
-      'four-wheel-drive':four,'driven-rear':rear,'pickup':pickup,
+      'four-wheel-drive':four,'part-time-four-wheel-drive':part_time,'driven-rear':rear,'pickup':pickup,
       'not-pickup':not (pickup or enclosed),'enclosed-cargo':enclosed or (not (body or pickup) and has(identity,(' SUV',' WAGON',' VAN',' HATCH'))),
       'rear-hvac':enclosed and (has(body,('VAN',)) or has(identity,('SUBURBAN','YUKON','PILOT','HIGHLANDER','TAHOE','EXPEDITION','SEQUOIA','TRAVERSE','ACADIA'))),
       'rear-doors':str(profile.get('doors',''))!='2' and not has(body,('COUPE',)),
