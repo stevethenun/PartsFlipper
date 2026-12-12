@@ -141,6 +141,10 @@ def official_label(r):
     if r['id']=='q50-adaptive-led': return ''
     return label
 
+# One physical position per car (or per side). Checking any row in one of these positions
+# settles the whole position, so the other variant and generic rows for it are hidden too.
+SINGLE_POSITION={'overhead','abs','cluster','radio','audio-amp','hvac-head','rear-hvac','cargo-cover',
+                 'dash-cup','headlamp-left','headlamp-right','tail-left','tail-right'}
 SCOPE_TYPES={'headlamp-left':'left-headlamp','headlamp-right':'right-headlamp','audio-amp':'audio-amplifier',
              'overhead':'overhead-console','cargo-cover':'cargo-shade','abs':'abs-hydraulic-actuator',
              'dash-cup':'dash-mounted-cup-holder','cluster':'instrument-cluster','tail-left':'left-tail-lamp',
@@ -223,6 +227,7 @@ class Pipeline:
             if usable: self.historical_max[k]=max(usable)
         self.phone_links=state.get('phone_market_links',{})
         self.phone_fit=state.get('phone_fit',{})
+        self.estimates=state.get('phone_estimates',{})
         self.active_generic=set(self.phone_links)|{k.removeprefix('ballpark:') for k in self.evidence if k.startswith('ballpark:')}
         self.active_generic_by_model=defaultdict(set)
         for k in self.active_generic:
@@ -350,7 +355,10 @@ class Pipeline:
             fit='OEM label verified on this donor by signed-in user'
             extra['numbers']=[inspected.removeprefix('oem:')]
         market=self.evidence.get(k) if not k.startswith(('research:','research-local:')) else None
-        ballpark=self.evidence.get('ballpark:'+scope)
+        # A model-generation ballpark describes a generic part type, not a specific label,
+        # color, side or option, so it only appears on generic catalog rows ("vf-").
+        # Curated and OEM-discovery rows show their own exact evidence only.
+        ballpark=self.evidence.get('ballpark:'+scope) if pid.startswith('vf-') else None
         yard_cost=round(cost['base']+cost['core'],2) if cost else None
         gross=round(market['median']-yard_cost,2) if market and cost else None
         ballpark_gross=round(ballpark['median']-yard_cost,2) if ballpark and cost else None
@@ -364,6 +372,9 @@ class Pipeline:
                              'sold_date':sale['sold_date'],'url':sale['url']}
         last_sale=(self.older_sale(k) if market is None and single_sale is None
                    and not k.startswith(('research:','research-local:','ballpark:')) else None)
+        mine=self.estimates.get(scope+'|'+pid)
+        estimate=({'price':mine['price'],'entered':mine.get('entered',''),
+                   'gross':round(mine['price']-yard_cost,2) if yard_cost is not None else None} if mine else None)
         enough=bool(market and market['count']>=2)
         tier=('priced' if known and enough and cost and not cost.get('reference') else
               'quote' if market and (not cost or cost.get('reference')) else 'inspect' if market else 'research')
@@ -376,6 +387,7 @@ class Pipeline:
              'low_value':priority<55 and market is None and ballpark is None and single_sale is None and last_sale is None,
              'single_sale':single_sale,'last_sale':last_sale,'ballpark_median':ballpark['median'] if ballpark else None,
              'ballpark_gross':ballpark_gross,'ballpark_count':ballpark['count'] if ballpark else 0,
+             'estimate':estimate,
              'checked':pid in alias_checks or any(o in alias_checks for o in extra.get('aliases',[]))}
         if detail:
             out.update(extra, cost=cost, sold_url=self.app.sold_link(query),ballpark_market=ballpark,
@@ -406,14 +418,20 @@ class Pipeline:
                 if checks.intersection({f'vf-{side}-headlamp',f'vf-{side}-hid-headlamp',f'vf-{side}-led-headlamp',f'vf-{side}-halogen-headlamp'}):
                     p['checked']=True
             passthrough.append(p)
-        skipped_generic=sum(1 for p in catalog if p.get('exclusive') in winners or
-                 'vf-'+p['id'] in checks or any('vf-'+a in checks for a in p.get('aliases',[]))) if (winners or checks) else 0
+        def generic_checked(p):
+            return 'vf-'+p['id'] in checks or any('vf-'+a in checks for a in p.get('aliases',[]))
+        settled=({p['slot'] for p in passthrough if p['checked'] and p['slot'] in SINGLE_POSITION}|
+                 {p.get('exclusive') for p in catalog if p.get('exclusive') in SINGLE_POSITION and generic_checked(p)}) if checks else set()
+        if settled:
+            passthrough=[p for p in passthrough if p['slot'] not in settled]
+        skipped_generic=sum(1 for p in catalog if p.get('exclusive') in winners or p.get('exclusive') in settled or
+                 generic_checked(p)) if (winners or checks) else 0
         base_count=len(catalog)-skipped_generic
         active=self.active_generic_by_model.get(scope,{})
         generic_rows=[]
         if active or analyze or detail:
             for p in catalog:
-                if p.get('exclusive') in winners or 'vf-'+p['id'] in checks or any('vf-'+a in checks for a in p.get('aliases',[])): continue
+                if p.get('exclusive') in winners or p.get('exclusive') in settled or generic_checked(p): continue
                 if not (detail or analyze or p['id'] in active): continue
                 if research and p['id'] not in active:
                     # Missing-sales queue needs only identity/catalog hints, not full profit rows.
@@ -469,8 +487,10 @@ class Pipeline:
             headline=next(((x,l) for x,l in ((verified,'Verified gross'),(conditional,'If confirmed'),(ballpark,'Ballpark only'),(single_sale['gross'] if single_sale else None,'1 sale · check fit')) if x is not None),(None,None))
             group['cards_with_money']+=headline[0] is not None
             group['cards_verified']+=verified is not None
+            sold_parts=sum(1 for p in parts if p.get('median') is not None or p.get('single_sale')
+                           or p.get('ballpark_median') is not None or p.get('last_sale'))
             group['cars'].append({'id':key(v),'vin':v.get('vin',''),'stock_id':v.get('stock_id',''),
-                 'vehicle':label(v),'row':v.get('row',''),'parts':count,'tiers':dict(by_tier),
+                 'vehicle':label(v),'row':v.get('row',''),'parts':count,'tiers':dict(by_tier),'sold_parts':sold_parts,
                  'gross':verified,'conditional':conditional,'ballpark':ballpark,'single_sale':single_sale,'total':headline[0],'total_label':headline[1],
                  'current':current,'has_profile':bool(self.state.get('vehicle_profiles',{}).get(v.get('vin')))})
         for y,g in yards.items():

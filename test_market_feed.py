@@ -90,8 +90,9 @@ class MarketFeedPipelineTest(unittest.TestCase):
             self.assertEqual(state['comp_refresh']['market_rows'], 1)
         with patch.object(app, 'STATE', state), patch.object(app, 'save'), \
                 patch.object(app, 'fetch', side_effect=OSError('404')):
-            self.assertEqual(app.refresh_market_feed(), 0)
+            self.assertIsNone(app.refresh_market_feed())
             self.assertIn(SILVERADO_KEY, state['feed_market'])
+            self.assertTrue(state['comp_refresh']['market_failed'])
 
 
 if __name__ == '__main__':

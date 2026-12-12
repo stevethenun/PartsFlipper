@@ -8,6 +8,7 @@ import vehicle_first
 import search_terms
 import market_feed
 import phone_sales
+import phone_estimates
 import research_list
 from html.parser import HTMLParser
 from urllib.request import Request, urlopen
@@ -456,11 +457,12 @@ def with_sale_photo(comp):
  photo=ebay_photo_url(comp.get('photo_url')) or ebay_photo_url(SOLD_PHOTOS.get(item))
  return {**comp,'photo_url':photo} if photo else comp
 
-def store_owner_phone_sales(payload):
+def store_owner_phone_sales(payload, module=None):
+ module=module or phone_sales
  with LOCK:
-  prior={field:STATE.get(field,{}) for field in ('phone_market','phone_market_links','phone_fit')}
+  prior={field:STATE.get(field,{}) for field in ('phone_market','phone_market_links','phone_fit','phone_estimates')}
   updated=prior.copy()
-  count=phone_sales.save(updated,STATE,payload,__import__(__name__))
+  count=module.save(updated,STATE,payload,__import__(__name__))
   STATE.update(updated)
   try: save()
   except OSError:
@@ -606,9 +608,19 @@ STATE.setdefault('comp_refresh',{'attempt':'','success':'','state':'Not checked'
 STATE.setdefault('feed_market',{})
 
 def refresh_market_feed():
- # A missing or unreadable research file keeps the last good one.
+ # A missing or unreadable research file keeps the last good one. Returns None on failure.
  try: result=market_feed.parse(fetch(MARKET_FEED,robots=False),now().date(),ebay_item_id)
- except Exception: return 0
+ except Exception:
+  with LOCK:
+   stamp=now().isoformat()
+   STATE['comp_refresh'].update(market_failed=stamp,failed=stamp,failure='Researched sold-price file could not be read'); save()
+  return None
+ if result['rejected'] and not result['accepted']:
+  # A file with rows where none are usable is a broken file, unlike an intentional header-only one.
+  with LOCK:
+   stamp=now().isoformat()
+   STATE['comp_refresh'].update(market_failed=stamp,failed=stamp,failure='Researched sold-price file had no usable rows',market_rejected=result['rejected']); save()
+  return None
  with LOCK:
   if result['accepted']: STATE['feed_market']=result['market']
   STATE['comp_refresh'].update(market_success=now().isoformat(),market_rows=result['accepted'],market_rejected=result['rejected']); save()
@@ -635,24 +647,36 @@ def refresh_comps():
    status.update(attempt=now().isoformat(),state='Checking daily GitHub comps file' if configured else 'No sold feed configured')
    save()
   if not configured: return
-  count=0
+  count=0; ok=True
   try:
    if DAILY_COMP_FEED:
-    daily_rows=import_comps(fetch(DAILY_COMP_FEED,robots=False),skip_unrecognized_rules=True)
-    count+=daily_rows
-    with LOCK:
-     STATE['comp_refresh'].update(daily_success=now().isoformat(),daily_rows=daily_rows); save()
-    count+=refresh_market_feed()
+    # Each sold-price file succeeds or fails on its own; a failure keeps earlier prices.
+    try: daily_rows=import_comps(fetch(DAILY_COMP_FEED,robots=False),skip_unrecognized_rules=True)
+    except Exception:
+     ok=False
+     with LOCK:
+      stamp=now().isoformat()
+      STATE['comp_refresh'].update(daily_failed=stamp,failed=stamp,failure='Daily sold-price file could not be read'); save()
+    else:
+     count+=daily_rows
+     with LOCK:
+      STATE['comp_refresh'].update(daily_success=now().isoformat(),daily_rows=daily_rows); save()
+    market_rows=refresh_market_feed()
+    if market_rows is None: ok=False
+    else: count+=market_rows
    if inbox.exists(): count+=import_comps(inbox.read_text(encoding='utf-8-sig'))
    if opts['comps_feed']:
     headers={}; token=os.getenv('FLIPPER_FEED_TOKEN')
     if token: headers['Authorization']='Bearer '+token
     count+=import_comps(fetch(opts['comps_feed'],robots=False,headers=headers))
    with LOCK:
-    STATE['comp_refresh'].update(success=now().isoformat(),state='Daily comps file checked',rows=count); save()
+    if ok: STATE['comp_refresh'].update(success=now().isoformat(),state='Daily comps file checked',rows=count)
+    else: STATE['comp_refresh'].update(state='Some sold-price files could not be read — earlier prices kept',rows=count)
+    save()
   except Exception:
    with LOCK:
-    STATE['comp_refresh'].update(state='Comps file/feed refresh failed — saved comps retained'); save()
+    stamp=now().isoformat()
+    STATE['comp_refresh'].update(state='Comps file/feed refresh failed — saved comps retained',import_failed=stamp,failed=stamp,failure='Sold-price import failed'); save()
  finally:
   refresh_sweep()
   COMP_LOCK.release()
@@ -1156,6 +1180,30 @@ def vehicle_detail(state,yard,ident):
  if not valid_vehicle_key(ident): raise ValueError('Choose a valid yard listing.')
  return vehicle_pipeline(state).donor(yard,ident)
 
+def sold_freshness(state):
+ """When sold-price files last loaded, whether a later check failed, and the newest sale on file."""
+ day=now().date().isoformat(); newest=''
+ def consider(c):
+  nonlocal newest
+  d=c.get('sold_date')
+  if c.get('status') in ('confirmed','displayed') and isinstance(d,str) and d<=day and d>newest: newest=d
+ for c in state.get('comps',[]): consider(c)
+ for source in ('feed_market','phone_market','vehicle_market'):
+  for entry in (state.get(source) or {}).values():
+   for c in entry.get('sales',[]): consider(c)
+ r=state.get('comp_refresh',{})
+ # Each source is judged only against its own last success, so a recovered file never hides a broken one.
+ failures=[]
+ for source,label,good,bad in (('daily','Daily sold-price file','daily_success','daily_failed'),
+                              ('market','Researched sold-price file','market_success','market_failed'),
+                              ('import','Sold-price import','success','import_failed')):
+  failed=r.get(bad) or ''
+  if failed and failed>(r.get(good) or ''): failures.append({'source':source,'label':label,'failed':failed,'last_good':r.get(good) or ''})
+ checked=max(r.get(k) or '' for k in ('success','daily_success','market_success'))
+ latest=max(failures,key=lambda f:f['failed'],default=None)
+ return {'checked':checked,'failures':failures,'failed':latest['failed'] if latest else '',
+         'failure':(latest['label']+' could not be read') if latest else '','newest_sale':newest}
+
 def view(state=None):
  state=STATE if state is None else state
  with LOCK:
@@ -1173,7 +1221,7 @@ def view(state=None):
   ops+= [o for o in route_ops if o['id'] not in by_id]
   status={y:state['status'].get(y,{'state':'Awaiting first scan','count':0,'last_success':''}) for y in s['selected_yards'] if y in YARDS}
   catalog={y:{**v,'options':yard_option(s,y)} for y,v in YARDS.items() if y in selected}
-  return {'vehicle_first':vehicle_pipeline(state,s).summary(),'yard_checks':list(state.get('yard_checks',{}).values()),'trip_readiness':trip_readiness(s,route_ops,status,p),'yard_picklist':yard_picklist(s,[o for o in ops if o['id'] in by_id],status),'day_market':day_market(s,state,route_ops,p,status),'comp_refresh':{**state.get('comp_refresh',{}),'configured':bool(DAILY_COMP_FEED or STATE['settings']['comps_feed'] or (DATA/'sold_comps.csv').exists()),'running':COMP_LOCK.locked()},'trip_cities':TRIP_CITIES,'settings':s,'vehicles':vehicles,'opportunities':ops,'premium_watchlist':premium_watchlist(s,state,dt.date.fromisoformat(s['trip_date']) if s['trip_date'] else now().date()),'plan':p,'status':status,'catalog':catalog,'local_price_catalogs':{y:{'url':LOCAL_CATALOGS[y]['url'],'date':state.get('memphis_price_catalogs',{}).get(y,{}).get('date',LOCAL_CATALOGS[y]['date']),'mapped_rules':len(LOCAL_CATALOGS[y]['map'])} for y in selected if y in LOCAL_CATALOGS},'states':STATE_NAMES,'pricekeys':sorted({r['pricekey'] for r in RULES}),'pricing_status':state['pricing_status'] if selected&set(LEGACY_YARDS) else 'Published local catalog references with core included when mapped. Unmatched parts require local prices. Check official checkout fees.','log':state['log'][:30],'running':RUNNING,'last_scan':state['scan_at'],'comps':state['comps'],'rules':RULES,'ledger':state['ledger'],'today':now().date().isoformat(),'sources':{**{k:v['url'] for k,v in catalog.items()},'directory':DIRECTORY+'/locations','official_inventory':'https://upullrparts.com/inventory/' if selected&set(LEGACY_YARDS) else '', 'pricing':PRICE_URL if selected&set(LEGACY_YARDS) else ''}}
+  return {'vehicle_first':vehicle_pipeline(state,s).summary(),'sold_freshness':sold_freshness(state),'yard_checks':list(state.get('yard_checks',{}).values()),'trip_readiness':trip_readiness(s,route_ops,status,p),'yard_picklist':yard_picklist(s,[o for o in ops if o['id'] in by_id],status),'day_market':day_market(s,state,route_ops,p,status),'comp_refresh':{**state.get('comp_refresh',{}),'configured':bool(DAILY_COMP_FEED or STATE['settings']['comps_feed'] or (DATA/'sold_comps.csv').exists()),'running':COMP_LOCK.locked()},'trip_cities':TRIP_CITIES,'settings':s,'vehicles':vehicles,'opportunities':ops,'premium_watchlist':premium_watchlist(s,state,dt.date.fromisoformat(s['trip_date']) if s['trip_date'] else now().date()),'plan':p,'status':status,'catalog':catalog,'local_price_catalogs':{y:{'url':LOCAL_CATALOGS[y]['url'],'date':state.get('memphis_price_catalogs',{}).get(y,{}).get('date',LOCAL_CATALOGS[y]['date']),'mapped_rules':len(LOCAL_CATALOGS[y]['map'])} for y in selected if y in LOCAL_CATALOGS},'states':STATE_NAMES,'pricekeys':sorted({r['pricekey'] for r in RULES}),'pricing_status':state['pricing_status'] if selected&set(LEGACY_YARDS) else 'Published local catalog references with core included when mapped. Unmatched parts require local prices. Check official checkout fees.','log':state['log'][:30],'running':RUNNING,'last_scan':state['scan_at'],'comps':state['comps'],'rules':RULES,'ledger':state['ledger'],'today':now().date().isoformat(),'sources':{**{k:v['url'] for k,v in catalog.items()},'directory':DIRECTORY+'/locations','official_inventory':'https://upullrparts.com/inventory/' if selected&set(LEGACY_YARDS) else '', 'pricing':PRICE_URL if selected&set(LEGACY_YARDS) else ''}}
 
 def sweep_view(state, findings_only=False):
  s=region_settings(state['settings'])
@@ -1298,6 +1346,8 @@ class Handler(BaseHTTPRequestHandler):
     log(f'Imported {count} sold comparable(s)')
    elif path=='/api/vehicle-sales':
     return self.send({'ok':True,'count':store_owner_phone_sales(p)})
+   elif path=='/api/vehicle-estimate':
+    return self.send({'ok':True,'saved':store_owner_phone_sales(p,phone_estimates)})
    elif path=='/api/yard-check':
     with LOCK:
      updated={'yard_checks':STATE.get('yard_checks',{})}

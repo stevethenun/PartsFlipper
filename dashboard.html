@@ -28,8 +28,21 @@
 .vf-sales-fields input,.vf-sales-form input,.vf-sales-form select{min-width:0;width:100%;font-size:16px}
 .vf-sales-form input[type=checkbox]{width:auto}.vf-sales-fields .field:last-child{grid-column:1/-1}
 .vf-sales-form fieldset[hidden],.vf-sales-form .field[hidden]{display:none}
-.vf-sales-status{min-height:1.1em}.vf-show-all{margin-top:.8rem}.vf-research-card small{display:block;color:var(--muted)}.vf-research-card button{min-height:44px}
-</style></head><body><header><div class="wrap"><div><h1>Parts Flipper</h1></div><div class="row noprint"><a href="/account" id="accountLink">Account</a><span hidden id="monitorBadge" class="status">Connecting…</span><form action="/logout" method="post"><button type="submit">Sign out</button></form><button id="refresh" class="primary" onclick="refreshNow()">Scan yards</button></div></div></header><main class="wrap"><div id="connection" role="status">Connecting to your scanner…</div><div id="compStatus" class="panel noprint" role="status"></div><div id="cityPicker" class="city-picker noprint" aria-label="Choose trip city"></div><nav class="noprint" id="nav"></nav><div id="content">Loading private dashboard…</div></main><div id="toast" role="status"></div><dialog class="donor-sheet" id="donorSheet" aria-labelledby="donorTitle"><div class="donor-header"><h2 id="donorTitle">Decode VIN &amp; backup pulls</h2><form method="dialog"><button value="close">Close</button></form></div><div class="donor-content" id="donorContent"></div></dialog><script>
+.vf-sales-status{min-height:1.1em}
+.vf-find{position:sticky;top:0;z-index:5;display:grid;gap:.4rem;background:var(--card)}
+.vf-find input[type=search]{width:100%;min-height:46px;font-size:16px;padding:.55rem .7rem}
+.vf-find .check{display:flex;align-items:center;gap:.55rem;min-height:44px}.vf-find .check input{width:22px;height:22px}
+.vf-car{padding:.45rem 0}.vf-car-open{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.1rem .75rem;align-items:center;width:100%;min-height:72px;padding:.7rem .8rem;text-align:left;border-radius:12px}
+.vf-car-where{grid-column:1/-1;color:var(--amber);font-weight:650;font-size:.95rem}
+.vf-car-name{min-width:0;font-size:1.08rem;font-weight:650;overflow-wrap:anywhere}
+.vf-car-value{text-align:right}.vf-car-value strong{display:block;font-size:1.18rem;white-space:nowrap}.vf-car-value small{color:var(--muted);font-size:.8rem}
+.vf-car-meta{grid-column:1/-1;color:var(--muted);font-size:.86rem}
+.vf-where{color:var(--amber);font-weight:650;font-size:1.05rem;margin:.1rem 0}
+.vf-top{list-style:none;padding:0;margin:.4rem 0 .8rem;display:grid;gap:.4rem}.vf-top button{display:flex;justify-content:space-between;gap:.6rem;width:100%;min-height:48px;text-align:left}.vf-top strong{white-space:nowrap}
+.vf-checks button{flex:1 1 9rem}
+.undo-bar{position:fixed;left:.75rem;right:.75rem;bottom:calc(.75rem + env(safe-area-inset-bottom));z-index:60;display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.55rem .8rem;background:var(--card);color:var(--text);border:1px solid var(--mint);border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.45)}
+.undo-bar[hidden]{display:none}.undo-bar button{min-height:44px;min-width:92px;font-weight:700}.vf-show-all{margin-top:.8rem}.vf-research-card small{display:block;color:var(--muted)}.vf-research-card button{min-height:44px}
+</style></head><body><header><div class="wrap"><div><h1>Parts Flipper</h1></div><div class="row noprint"><a href="/account" id="accountLink">Account</a><span hidden id="monitorBadge" class="status">Connecting…</span><form action="/logout" method="post"><button type="submit">Sign out</button></form><button id="refresh" class="primary" onclick="refreshNow()">Scan yards</button></div></div></header><main class="wrap"><div id="connection" role="status">Connecting to your scanner…</div><div id="compStatus" class="panel noprint" role="status"></div><div id="cityPicker" class="city-picker noprint" aria-label="Choose trip city"></div><nav class="noprint" id="nav"></nav><div id="content">Loading private dashboard…</div></main><div id="toast" role="status"></div><div id="undoBar" class="undo-bar" role="status" hidden><span data-undo-text></span><button type="button" data-undo-button>Undo</button></div><dialog class="donor-sheet" id="donorSheet" aria-labelledby="donorTitle"><div class="donor-header"><h2 id="donorTitle">Decode VIN &amp; backup pulls</h2><form method="dialog"><button value="close">Close</button></form></div><div class="donor-content" id="donorContent"></div></dialog><script>
 'use strict';let D,offline=false,synced='',tab='Day plan',q='',yard='',evidence='',only=false,sort='profit',limit=100,planIdx=0,packed={};const $=s=>document.getElementById(s),esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),money=x=>Number(x||0).toLocaleString('en-US',{style:'currency',currency:'USD'}),enc=encodeURIComponent;const tabs=['Day plan','Research','Checked','More'];const moreTabs=['Local yards','Settings','Yard sweep','Opportunities','Inventory','Sold research','Profit ledger','Monitor'];const tag=x=>`<span class="tag ${x==='Confirmed'?'confirmed':x==='Estimate only'?'estimate':''}">${esc(x)}</span>`;
 function link(url,text){if(!/^https?:\/\//i.test(url||''))return esc(text);return `<a target="_blank" rel="noopener noreferrer" href="${esc(url)}">${esc(text)}</a>`}function toast(x){$('toast').textContent=x;$('toast').style.display='block';setTimeout(()=>$('toast').style.display='none',3500)}async function api(path,p){if(p!==undefined&&offline)throw Error('Offline — reconnect before saving or scanning.');let r=await fetch('/api/'+path,p===undefined?{cache:'no-store'}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)});if(r.status===401){D=undefined;location.replace('/login');throw Error('Sign in required')}let d=await r.json();if(!r.ok)throw Error(d.error||'Request failed');return d}function connection(){let el=$('connection');el.className=offline?'offline':'';el.textContent=offline?'OFFLINE • open session data from '+(synced?new Date(synced).toLocaleString():'this session')+' • server changes disabled. Tool checks and exports still work.':'Connected • last sync '+(synced?new Date(synced).toLocaleTimeString():'now');$('monitorBadge').textContent=offline?'Offline session':D.running?'Scanning…':D.settings.monitor?'Watcher ON':'Watcher OFF';$('accountLink').textContent=(D.account?.owner?'Manage friends':'My account')+' · '+(D.account?.username||'');$('refresh').hidden=!D.account?.owner;$('refresh').disabled=offline||D.running}async function load(render=true){let was=offline;try{let d=await api('state');if(!D||D.account?.username!==d.account?.username){try{packed=JSON.parse(localStorage.getItem('flipper-tools-'+d.account.username)||(d.account.owner?localStorage.getItem('flipper-tools'):null)||'{}')}catch(e){packed={}}}if(!D)only=false;D=d;offline=false;synced=new Date().toISOString();connection();drawCompStatus();if(render||was)draw()}catch(e){offline=true;if(D){connection();if(render||!was)draw()}else{$('connection').className='offline';$('connection').textContent='Scanner unavailable. Connect to the private server for the first sync.';$('content').textContent='No data in this session. Reconnect and retry.';$('refresh').disabled=true}}}async function post(path,p){try{await api(path,p);await load();toast('Saved')}catch(e){toast(e.message)}}async function refreshNow(){if(!D||offline)return toast('Connect to the scanner first.');try{await api('refresh',{});toast('Checking this city’s yard inventory. Sold research runs separately.');setTimeout(()=>load(),500)}catch(e){toast(e.message)}}function go(t){tab=t;q='';yard='';evidence='';limit=100;if(t==='Yard sweep')loadSweep();draw();if(t==='Research'&&(!vfResearch.data||vfResearch.city!==D.settings.trip_city))loadVehicleResearch()}function draw(){if(!D)return;drawCities();$('nav').innerHTML=tabs.map(t=>`<button class="${(tab===t||t==='More'&&moreTabs.includes(tab))?'active':''}" data-tab="${esc(t)}">${t==='Day plan'?'Daily trip':esc(t)}</button>`).join('');$('nav').querySelectorAll('button').forEach(b=>b.onclick=()=>go(b.dataset.tab));let f={'Day plan':day,'Research':vehicleResearch,'Checked':checked,'More':more,'Yard sweep':yardSweep,'Local yards':localYards,'Opportunities':opps,'Inventory':inventory,'Sold research':research,'Profit ledger':ledger,'Settings':settings,'Monitor':monitor}[tab];$('content').innerHTML=f();bind()}
 function drawCompStatus(){
@@ -136,6 +149,7 @@ function localDonor(vin,yard,part) {
   source:v.vin?'https://vpic.nhtsa.dot.gov/decoder/Decoder?VIN='+enc(vin):v.source_url||D.sources[yard]};
 }
 async function loadDonor(vin,yard,part=''){
+ $('donorTitle').textContent='Decode VIN & backup pulls';
  donorPending?.abort();
  const c=new AbortController();donorPending=c;
  donorContent.innerHTML='<p role="status">Finding other parts on this donor…</p>';
@@ -158,6 +172,7 @@ async function loadDonor(vin,yard,part=''){
   useLocal(e.name==='AbortError'?'VIN lookup timed out. Showing saved leads if available.':e.message);
  }finally{clearTimeout(timeout);}
 }
+donorSheet.addEventListener('close',()=>{const bar=$('undoBar');if(bar)document.body.append(bar);});
 donorSheet.addEventListener('close',()=>{donorPending?.abort();donorPending=null;vehicleRequest++;delete donorContent.dataset.vfId;delete donorContent.dataset.vfYard;});
 document.addEventListener('click',e=>{
  const a=e.target.closest('a[data-vin][data-yard]');
@@ -211,7 +226,65 @@ function simplePart(o,trip,lead=false){
 }
 function activePlan(){return D.plan.alternatives[planIdx]||D.plan.best}
 const vehicleShown={};
-let vehicleRequest=0, savingVehicleSale=false;
+let vehicleRequest=0, savingVehicleSale=false, tripFind='', tripPriced=false, undoTimer=0;
+function soldFreshness(){
+ const f=D.sold_freshness||{};
+ const when=x=>{const d=new Date(x);return isNaN(d)?'':d.toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})};
+ const newest=f.newest_sale?new Date(f.newest_sale+'T12:00:00').toLocaleDateString([],{month:'short',day:'numeric'}):'';
+ let text=f.checked?'Sold prices updated '+when(f.checked):'Sold prices not loaded yet';
+ if(newest)text+=' · newest sale '+newest;
+ for(const x of f.failures||[])text+=' · '+x.label.toLowerCase()+' check failed '+when(x.failed)+(x.last_good||f.checked?', showing earlier prices':'');
+ return text;
+}
+function tripQuery(){
+ // "row 12" matches that row exactly; other words must all appear in the car or yard name.
+ let row='';
+ const text=tripFind.toLowerCase().replace(/\brow\s*#?\s*([a-z0-9-]+)/,(m,r)=>{row=r;return ' '});
+ return {row,tokens:text.split(/\s+/).filter(Boolean)};
+}
+function tripFiltered(q){return Boolean(q.row||q.tokens.length||tripPriced)}
+function carMatches(v,yardName,q){
+ if(tripPriced&&!(v.sold_parts>0||v.total!=null))return false;
+ if(q.row&&String(v.row||'').toLowerCase()!==q.row)return false;
+ if(!q.tokens.length)return true;
+ const hay=(String(v.vehicle||'')+' '+yardName+' row '+String(v.row||'')).toLowerCase();
+ return q.tokens.every(t=>hay.includes(t));
+}
+function tripCountText(yards){
+ const q=tripQuery();let shown=0,all=0;
+ for(const y of yards)for(const v of y.cars){all++;if(carMatches(v,y.yard,q))shown++}
+ return tripFiltered(q)?`${shown.toLocaleString()} of ${all.toLocaleString()} cars match`:`${all.toLocaleString()} cars · search by year, model or row`;
+}
+function renderTripCars(){
+ const box=$('tripCars');if(!box)return;
+ const yards=D.vehicle_first||[];
+ box.innerHTML=yards.map(vehicleYard).join('')||'<div class="panel">No yard inventory is available yet.</div>';
+ const count=$('tripCount');if(count)count.textContent=tripCountText(yards);
+ bindTripCars(box);
+}
+function bindTripCars(root){
+ root.querySelectorAll('[data-vf-more]').forEach(b=>b.onclick=()=>{const y=b.dataset.vfMore;vehicleShown[y]=(vehicleShown[y]||25)+25;renderTripCars()});
+ root.querySelectorAll('[data-vf-car]').forEach(b=>b.onclick=()=>viewVehicle(b.dataset.vfYard,b.dataset.vfCar));
+}
+function hideUndo(){const bar=$('undoBar');if(bar)bar.hidden=true;clearTimeout(undoTimer)}
+function showUndo(message,undoId,vf){
+ const bar=$('undoBar');if(!bar)return;
+ (donorSheet.open?donorSheet:document.body).append(bar);
+ bar.querySelector('[data-undo-text]').textContent=message;
+ const button=bar.querySelector('[data-undo-button]');
+ button.disabled=offline;
+ button.onclick=async()=>{
+  if(savingCheck||offline)return;
+  savingCheck=true;button.disabled=true;
+  try{
+   await api('yard-check',{id:undoId,result:'undo'});await load();
+   if(vf)await viewVehicle(...vf);
+   hideUndo();toast('Check removed');
+  }catch(e){toast(e.message);button.disabled=false}
+  finally{savingCheck=false}
+ };
+ bar.hidden=false;clearTimeout(undoTimer);undoTimer=setTimeout(hideUndo,12000);
+}
 function vehicleTotal(v){
  const single=v.single_sale&&v.single_sale.gross!=null?v.single_sale:null;
  const primary=v.total ?? v.gross ?? (v.conditional>0?v.conditional:null) ?? (v.ballpark>0?v.ballpark:null);
@@ -226,27 +299,43 @@ function day(){
  const total=yards.reduce((n,y)=>n+y.cars.length,0);
  return `<div class="panel trip-head"><h2>Daily trip</h2>
  <p>${total.toLocaleString()} listed vehicles · tap a car for its full pull list</p>
- <p class="pull-meta">Verified gross is based on exact sold evidence and posted yard costs. “If confirmed” needs a part or price check at the yard; a one-sale figure is lower confidence. Ballpark prices help sort the list only. A car listing does not mean the part is still there.</p>
+ <p class="pull-meta" id="soldFreshness">${esc(soldFreshness())}</p>
+ <details class="trip-extra"><summary>What the numbers mean</summary><p class="pull-meta">Verified gross is based on exact sold evidence and posted yard costs. “If confirmed” needs a part or price check at the yard; a one-sale figure is lower confidence. Ballpark prices help sort the list only. A car listing does not mean the part is still there.</p></details>
  <details class="trip-extra noprint"><summary>Optional timed route &amp; downloads</summary>${timedTrip(activePlan())}
  <p><button type="button" onclick="exportYardList()">Export legacy priced yard picks (CSV)</button></p></details>
  </div>
- ${yards.map(vehicleYard).join('')||'<div class="panel">No yard inventory is available yet.</div>'}`;
+ <div class="panel vf-find noprint">
+ <input id="tripFind" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" placeholder="Find year, model or row" aria-label="Find a car by year, model or row" value="${esc(tripFind)}">
+ <label class="check"><input id="tripPriced" type="checkbox" ${tripPriced?'checked':''}> Only cars with sold prices</label>
+ <div class="pull-meta" id="tripCount" role="status">${esc(tripCountText(yards))}</div>
+ </div>
+ <div id="tripCars">${yards.map(vehicleYard).join('')||'<div class="panel">No yard inventory is available yet.</div>'}</div>`;
+}
+function vehicleCard(v,yardName){
+ const total=vehicleTotal(v);
+ const row=v.row==='—'?'not provided':v.row||'unknown';
+ return `<article class="pull-card vf-car">
+ <button type="button" class="vf-car-open" data-vf-car="${esc(v.id)}" data-vf-yard="${esc(yardName)}" aria-label="${esc('View parts: '+v.vehicle+', row '+row+', '+yardName)}">
+ <span class="vf-car-where">Row ${esc(row)} · ${esc(yardName)}${v.current?'':' · verify inventory'}</span>
+ <span class="vf-car-name">${esc(v.vehicle)}</span>
+ <span class="vf-car-value"><strong class="${total.label==='Verified gross'&&total.value>0?'green':''}">${total.value==null?'—':money(total.value)}</strong><small>${esc(total.label)}</small></span>
+ <span class="vf-car-meta">${Number(v.parts)||0} parts · ${v.sold_parts?`${v.sold_parts} with sold prices`:'no sold prices yet'}${total.label==='Verified gross'&&v.conditional>0?` · ${money(v.conditional)} if confirmed`:''}</span>
+ </button>
+ ${total.single?`<p class="pull-meta">${total.oneSale?'':`<strong>1 sale · ${money(total.single.gross)} if confirmed</strong> · `} ${esc(total.single.part||'')}${total.single.sold_date?' · '+esc(total.single.sold_date):''}</p>`:''}
+ </article>`;
 }
 function vehicleYard(y){
+ const q=tripQuery();
+ const cars=tripFiltered(q)?y.cars.filter(v=>carMatches(v,y.yard,q)):y.cars;
  const n=vehicleShown[y.yard]||25;
  const status=D.status[y.yard]||{};
  return `<section class="panel"><h2>${esc(y.yard)}</h2>
- <div class="pull-meta">${y.cars.length.toLocaleString()} cars · ${y.parts.toLocaleString()} parts and leads · ${y.priced_parts} priced pulls with repeat sales</div>
+ <div class="pull-meta">${cars.length===y.cars.length?y.cars.length.toLocaleString()+' cars':cars.length.toLocaleString()+' of '+y.cars.length.toLocaleString()+' cars match'} · ${y.parts.toLocaleString()} parts and leads · ${y.priced_parts} priced pulls with repeat sales</div>
  <p class="pull-meta">${esc(status.state||'Awaiting scan')} · ${link(D.sources[y.yard],'Yard inventory')}</p>
  ${y.ambiguous?.length?`<details><summary>${y.ambiguous.length} disputed yard locations</summary>${y.ambiguous.map(v=>`<p>${esc(v.vehicle)} · ${esc(v.vin)} · Listed at ${esc(v.yards.join(' / '))}. Verify ownership before visiting.</p>`).join('')}</details>`:''}
- ${y.cars.slice(0,n).map(v=>{const total=vehicleTotal(v);return `<article class="pull-card">
- <div class="row spread"><div><div class="pull-meta">Row ${esc(v.row==='—'?'not provided':v.row||'unknown')}${v.current?'':' · Verify inventory'}</div><h3>${esc(v.vehicle)}</h3>
- <div class="pull-meta">${v.parts} parts and leads${total.label==='Verified gross'&&v.conditional>0?` · ${money(v.conditional)} if confirmed`:''}</div></div>
- <div><strong class="${total.label==='Verified gross'&&total.value>0?'green':''}">${total.value==null?'—':money(total.value)}</strong><div class="pull-meta">${total.label}</div></div></div>
- ${total.single?`<p class="pull-meta">${total.oneSale?'':`<strong>1 sale · ${money(total.single.gross)} if confirmed</strong> · `} ${esc(total.single.part||'')}${total.single.sold_date?' · '+esc(total.single.sold_date):''}</p>`:''}
- <button type="button" data-vf-car="${esc(v.id)}" data-vf-yard="${esc(y.yard)}">View parts</button>
- </article>`}).join('')}
- ${n<y.cars.length?`<button type="button" data-vf-more="${esc(y.yard)}">Show ${Math.min(25,y.cars.length-n)} more cars</button> <small>Showing ${n} of ${y.cars.length}</small>`:''}
+ ${cars.slice(0,n).map(v=>vehicleCard(v,y.yard)).join('')}
+ ${!cars.length&&y.cars.length?'<p class="pull-meta">No cars here match. Clear the search to see every car.</p>':''}
+ ${n<cars.length?`<button type="button" data-vf-more="${esc(y.yard)}">Show ${Math.min(25,cars.length-n)} more cars</button> <small>Showing ${n} of ${cars.length}</small>`:''}
  </section>`;
 }
 function vehiclePart(p){
@@ -262,10 +351,14 @@ function vehiclePart(p){
  <div><small>${shownGross}</small><strong class="${shownGross==='Potential gross'&&p.gross>0?'green':''}">${p.gross==null?'—':money(p.gross)}</strong></div></div>
  ${p.single_sale?`<p class="pull-meta"><strong>1 sale · ${money(p.single_sale.gross)} if confirmed</strong> · ${link(p.single_sale.url,money(p.single_sale.price)+' sold on '+p.single_sale.sold_date)} · Not included in repeat-sale totals</p>`:''}
  ${p.last_sale&&!p.single_sale?`<p class="pull-meta"><strong>Last recorded sale: ${money(p.last_sale.price)}</strong> · ${link(p.last_sale.url,'sold '+p.last_sale.sold_date)}${Number(p.last_sale.count)>1?` · ${Number(p.last_sale.count)} sales on record`:''} · older than your sold-price window, so not counted in totals</p>`:''}
- ${p.ballpark_median!=null?`<p class="pull-meta"><strong>Ballpark sold median: ${money(p.ballpark_median)}</strong> · ${esc(p.ballpark_scope||'same generation')} · ${Number(p.ballpark_count)||0} sales${p.ballpark_gross!=null?` · ${money(p.ballpark_gross)} estimated after yard cost`:''} · ranking only, not in verified totals</p>`:''}
- <div class="vf-market-actions">${link(p.sold_url,'Search eBay sold items')}<button type="button" data-add-vehicle-sale data-scope="${esc(p.ballpark_scope||'same generation')}" data-oem="${esc(p.numbers?.length===1?p.numbers[0]:'')}" ${offline?'disabled':''}>Add sold prices</button></div>
+ ${p.ballpark_median!=null?`<p class="pull-meta"><strong>Model-wide ballpark (any style): ${money(p.ballpark_median)}</strong> · ${esc(p.ballpark_scope||'same generation')} · ${Number(p.ballpark_count)||0} sales${p.ballpark_gross!=null?` · ${money(p.ballpark_gross)} estimated after yard cost`:''} · ranking only, not in verified totals</p>`:''}
+ ${p.market?`<p class="pull-meta">${p.count} sold listing${p.count===1?'':'s'}: ${p.market.sales.slice(0,3).map(c=>link(c.url,money(c.price)+' on '+c.sold_date)).join(' · ')}${p.count>3?' · more below':''}</p>`:''}
+ <div class="vf-market-actions">${link(p.sold_url,'Search eBay sold items')}<button type="button" data-add-vehicle-sale data-scope="${esc(p.ballpark_scope||'same generation')}" data-oem="${esc(p.numbers?.length===1?p.numbers[0]:'')}" ${offline?'disabled':''}>Add sold prices</button><button type="button" data-my-estimate="${esc(p.estimate?p.estimate.price:'')}" ${offline?'disabled':''}>${p.estimate?'Edit my estimate':'My estimate'}</button></div>
+ ${p.estimate?`<p class="pull-meta"><strong>My estimate: ${money(p.estimate.price)}</strong>${p.estimate.gross!=null?` · ${money(p.estimate.gross)} after yard cost`:''} · your guess, not a sold price, not in any total</p>`:''}
+ <div data-vf-est></div>
  <div data-vf-sale-editor></div>
- <details><summary>Evidence, tools &amp; checks · ${tiers[p.tier]}</summary>
+ <div class="pull-actions vf-checks">${['part_found','part_gone'].map(k=>`<button type="button" data-check="${k}" data-id="${esc(p.id)}" ${offline||savingCheck?'disabled':''}>${checkLabels[k]}</button>`).join('')}</div>
+ <details><summary>All sold listings, tools &amp; notes · ${tiers[p.tier]}</summary>
  ${p.cost?`<p>${reference?'Older catalog reference: ':''}${money(p.cost.base)} + ${money(p.cost.core)} core · ${link(p.cost.url,p.cost.label)} · ${esc(p.cost.date)}${reference?' · verify current price at the yard.':''}</p>`:''}
  ${p.numbers?.length?`<p>OEM label: ${esc(p.numbers.join(', '))}</p>`:''}
  ${p.location?`<p>${esc(p.location)}</p>`:''}
@@ -273,8 +366,16 @@ function vehiclePart(p){
  ${p.tools?.length?`<p>Tools: ${esc(p.tools.join(', '))}</p>`:''}
  ${p.technical?link(p.technical,'Fitment source'):''}
  ${p.market?`<p>${p.count} distinct usable sales · ${esc(p.market.from)} – ${esc(p.market.to)}<br>${p.market.sales.map(c=>link(c.url,money(c.price)+' '+c.sold_date)).join(' · ')}</p>`:''}
- <div class="pull-actions">${['part_found','part_gone'].map(k=>`<button type="button" data-check="${k}" data-id="${esc(p.id)}" ${offline||savingCheck?'disabled':''}>${checkLabels[k]}</button>`).join('')}</div>
  </details></article>`;
+}
+function pickValue(p){
+ if(p.gross!=null)return money(p.gross)+(p.tier==='priced'?' potential gross':' if confirmed');
+ if(p.single_sale)return money(p.single_sale.gross)+' if confirmed · 1 sale';
+ if(p.median!=null)return money(p.median)+' sold median';
+ if(p.ballpark_gross!=null)return money(p.ballpark_gross)+' ballpark';
+ if(p.ballpark_median!=null)return money(p.ballpark_median)+' ballpark sold';
+ if(p.last_sale)return money(p.last_sale.price)+' older sale';
+ return '';
 }
 function renderVehicleTiers(parts){
  const tiers={priced:'Priced pulls',inspect:'Inspect first',quote:'Get a yard quote',research:'Unpriced research'};
@@ -462,20 +563,30 @@ function editVehicleSales(button){
 }
 async function viewVehicle(y,id,reload=false,ui={}){
  const seq=++vehicleRequest;
+ $('donorTitle').textContent='Parts on this car';
  donorContent.innerHTML='<p>Loading parts…</p>';
  if(!donorSheet.open)donorSheet.showModal();
  try{
   const d=await api('vehicle-parts?'+new URLSearchParams({yard:y,id}));
   if(seq!==vehicleRequest||!donorSheet.open)return;
   if(reload&&!d.parts.length){donorSheet.close();return;}
-  donorContent.innerHTML=`<h2>${esc(d.vehicle)}</h2>${ui.notice?`<p role="status" class="pull-meta">${esc(ui.notice)}</p>`:''}<p>${esc(y)} · Row ${esc(d.row||'unknown')} · ${d.vin?'VIN '+esc(d.vin):d.stock_id?'Stock '+esc(d.stock_id):'VIN and stock number not published'} · ${link(d.inventory_url,'Check listing')}</p>
+  const top=d.parts.filter(p=>pickValue(p)).slice(0,3);
+  donorContent.innerHTML=`<p class="vf-where">Row ${esc(d.row||'unknown')} · ${esc(y)}</p><h2>${esc(d.vehicle)}</h2>${ui.notice?`<p role="status" class="pull-meta">${esc(ui.notice)}</p>`:''}<p class="pull-meta">${d.vin?'VIN '+esc(d.vin):d.stock_id?'Stock '+esc(d.stock_id):'VIN and stock number not published'} · ${link(d.inventory_url,'Check listing')}</p>
+   ${top.length?`<section aria-label="Best pulls on this car"><h3>Best pulls on this car</h3><ul class="vf-top">${top.map(p=>`<li><button type="button" data-vf-jump="${esc(p.id)}"><span>${esc(p.part)}</span><strong>${esc(pickValue(p))}</strong></button></li>`).join('')}</ul></section>`:'<p class="pull-meta">No sold prices for this car yet. Use “Search eBay sold items” on a part to check.</p>'}
    ${d.profile?.make?`<p class="pull-meta">vPIC: ${esc([d.profile.make,d.profile.model,d.profile.trim,d.profile.engine,d.profile.drive].filter(Boolean).join(' · '))}. Not proof of installed options.</p>`:''}
    <p class="pull-meta">${d.window}-day sold window. No added fees, taxes or shipping in potential gross. ${d.tax_included?'UAPI’s posted numbers include tax. ':''}${esc(d.policy_note||'')}</p>
    ${d.parts.length?`<button type="button" data-check="car_gone" data-id="${esc(d.parts[0].id)}" ${offline?'disabled':''}>Car was gone</button>`:'<p>No unchecked parts remain.</p>'}
    ${renderVehicleTiers(d.parts)}`;
   donorContent.dataset.vfYard=y;donorContent.dataset.vfId=id;
   bindChecks(donorContent);
+  donorContent.querySelectorAll('[data-vf-jump]').forEach(b=>b.onclick=()=>{
+   const card=[...donorContent.querySelectorAll('[data-vf-part]')].find(c=>c.dataset.vfPart===b.dataset.vfJump);
+   if(!card)return;
+   for(let a=card.parentElement;a&&a!==donorContent;a=a.parentElement)if(a.tagName==='DETAILS')a.open=true;
+   card.scrollIntoView({block:'start',behavior:'smooth'});
+  });
   donorContent.querySelectorAll('[data-add-vehicle-sale]').forEach(b=>b.onclick=()=>editVehicleSales(b));
+  donorContent.querySelectorAll('[data-my-estimate]').forEach(b=>b.onclick=()=>editEstimate(b));
   if(ui.part){
     const card=[...donorContent.querySelectorAll('[data-vf-part]')].find(p=>p.dataset.vfPart===ui.part);
     if(card){
@@ -486,6 +597,22 @@ async function viewVehicle(y,id,reload=false,ui={}){
     }
   }
  }catch(e){if(seq===vehicleRequest&&donorSheet.open)donorContent.textContent=e.message;}
+}
+function editEstimate(button){
+ const card=button.closest('[data-vf-part]'),box=card.querySelector('[data-vf-est]');
+ if(box.firstElementChild){box.textContent='';return}
+ box.innerHTML=`<form class="vf-est-form"><label>My estimate, USD (not a sold price)<input name="price" type="number" inputmode="decimal" min="0.01" step="0.01" value="${esc(button.dataset.myEstimate)}"></label><button type="submit">Save</button>${button.dataset.myEstimate?'<button type="button" data-clear>Clear</button>':''}<small class="vf-est-msg" role="status"></small></form>`;
+ const form=box.firstElementChild,msg=form.querySelector('small');
+ const send=async price=>{
+  const selected=[donorContent.dataset.vfYard,donorContent.dataset.vfId];
+  msg.textContent='Saving…';
+  try{await api('vehicle-estimate',{id:card.dataset.vfPart,price});await load();
+   if(donorSheet.open)await viewVehicle(...selected,true,{part:card.dataset.vfPart,notice:'Estimate saved.'});toast('Estimate saved')}
+  catch(e){msg.textContent=e.message}
+ };
+ form.onsubmit=e=>{e.preventDefault();const v=form.elements.price.value.trim();if(!v){msg.textContent='Enter a price or tap Clear.';return}send(Number(v))};
+ form.querySelector('[data-clear]')?.addEventListener('click',()=>send(null));
+ form.elements.price.focus();
 }
 function timedTrip(p){
  const r=D.trip_readiness||{};
@@ -580,7 +707,8 @@ async function saveCheck(button){
  try{
   await api('yard-check',{id,result:check});planIdx=0;await load();
   if(vf)await viewVehicle(...vf,true);
-  toast(check==='undo'?'Check removed':checkLabels[check]+' · saved');
+  if(check==='undo')toast('Check removed');
+  else showUndo(checkLabels[check]+' · saved',check==='car_gone'?id.split('|').slice(0,2).join('|'):id,vf);
  }catch(e){toast(e.message)}
  finally{savingCheck=false;document.querySelectorAll('[data-check]').forEach(b=>b.disabled=offline)}
 }
@@ -602,12 +730,15 @@ function bind(){bindRegion();
    document.querySelectorAll('[data-research-more]').forEach(b=>b.onclick=()=>loadVehicleResearch(b.dataset.researchMore));
    document.querySelectorAll('#content [data-add-vehicle-sale]').forEach(b=>b.onclick=()=>editVehicleSales(b));
  }
- document.querySelectorAll('[data-vf-more]').forEach(b=>b.onclick=()=>{const y=b.dataset.vfMore;vehicleShown[y]=(vehicleShown[y]||25)+25;draw()});
- document.querySelectorAll('[data-vf-car]').forEach(b=>b.onclick=()=>viewVehicle(b.dataset.vfYard,b.dataset.vfCar));
+ bindTripCars(document);
+ const find=$('tripFind');
+ if(find){let wait=0;find.oninput=()=>{clearTimeout(wait);wait=setTimeout(()=>{tripFind=find.value;for(const k of Object.keys(vehicleShown))delete vehicleShown[k];renderTripCars()},150)}}
+ const priced=$('tripPriced');
+ if(priced)priced.onchange=()=>{tripPriced=priced.checked;for(const k of Object.keys(vehicleShown))delete vehicleShown[k];renderTripCars()};
 document.querySelectorAll('[data-yard-more]').forEach(b=>b.onclick=()=>{const y=b.dataset.yardMore;const old=b.getBoundingClientRect().top;yardShown[y]=(yardShown[y]||yardBatch)+yardBatch;const at=window.scrollY;draw();const next=[...document.querySelectorAll('[data-yard-more]')].find(x=>x.dataset.yardMore===y);if(next&&next.getBoundingClientRect().top<old)window.scrollTo(0,at);});bindChecks(document);
  document.querySelectorAll('[data-quote-yard]').forEach(el=>{const open=()=>{if(el.open&&!el.dataset.n){el.dataset.n=el.dataset.walk?10:yardBatch;renderQuotes(el)}};el.ontoggle=open;open()});if(offline){document.querySelectorAll('[data-pick],#settingsForm input,#settingsForm select,#settingsForm button,#compForm input,#compForm select,#compForm button,#ledgerForm input,#ledgerForm button').forEach(e=>e.disabled=true)}for(let id of ['query','yard','evidence','sort','only','routeChoice']){let e=$(id);if(e)e.onchange=()=>{if(id==='query')q=e.value;if(id==='yard')yard=e.value;if(id==='evidence')evidence=e.value;if(id==='sort')sort=e.value;if(id==='only')only=e.checked;if(id==='routeChoice')planIdx=Number(e.value);draw()}}document.querySelectorAll('[data-tool]').forEach(e=>e.onchange=()=>{packed[e.dataset.tool]=e.checked;localStorage.setItem('flipper-tools-'+D.account.username,JSON.stringify(packed))});document.querySelectorAll('[data-pick]').forEach(e=>e.onchange=()=>post('pick',{id:e.dataset.pick,status:e.value}));for(let [id,path] of [['settingsForm','settings'],['compForm','comps'],['ledgerForm','ledger']]){let f=$(id);if(f)f.onsubmit=async ev=>{ev.preventDefault();let p=Object.fromEntries(new FormData(f));f.querySelectorAll('input[type=checkbox]').forEach(e=>p[e.name]=e.checked);if(path==='settings')planIdx=0;await post(path,p)}}}
 async function importFile(){let f=$('csvFile').files[0];if(!f)return toast('Choose a CSV first');await post('comps',{csv:await f.text()})}function download(name,text,type){let file=new File([text],name,{type});function save(){let u=URL.createObjectURL(file),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),3000)}if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){navigator.share({files:[file],title:name}).catch(e=>{if(e.name!=='AbortError')save()})}else save()}function csvCell(x){let s=String(x??'');if(/^[=+@-]/.test(s)&&typeof x==='string')s="'"+s;return '"'+s.replace(/"/g,'""')+'"'}function downloadCSV(name,rows){if(!rows.length)return toast('Nothing to export');let keys=Object.keys(rows[0]);download(name,'\ufeff'+keys.map(csvCell).join(',')+'\r\n'+rows.map(r=>keys.map(k=>csvCell(r[k])).join(',')).join('\r\n'),'text/csv;charset=utf-8')}
 function exportPlan(format){let p=activePlan();if(format==='all')return downloadCSV('opportunities.csv',D.opportunities.map(flat));if(!p)return toast('No feasible plan');if(format==='csv')return downloadCSV('trip_tasks_'+D.plan.date+'.csv',p.stops.flatMap((s,i)=>s.parts.map((o,j)=>({stop:i+1,task:j+1,arrive:s.arrive,depart:s.depart,address:s.address,...flat(o)}))));let out=`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Flipper trip ${esc(D.plan.date)}</title><style>body{font:16px/1.5 system-ui;max-width:800px;margin:auto;padding:18px;color:#17251f}section{border:1px solid #ccc;border-radius:8px;padding:14px;margin:14px 0}h1,h2,h3{line-height:1.2}a{color:#12623a}input{width:20px;height:20px;vertical-align:middle}label{display:block;margin:8px 0}small{color:#555}article{border-top:1px solid #ddd;padding:12px 0;break-inside:avoid}@media print{button{display:none}section{break-inside:auto}}</style><h1>Used Parts Flipper · Trip pack</h1><p>${esc(D.plan.date)} · Generated ${esc(new Date().toLocaleString())}</p><p><b>Leave ${esc(p.depart)} · return ${esc(p.return)}</b> · ${link(p.url,'Open driving route')}</p><section><h2>Trip economics</h2><p>Inventory ${money(p.cost)} · resale ${money(p.revenue)} · modeled profit ${money(p.profit)} · risk-adjusted ${money(p.adjusted)}</p><p>Estimates, not guaranteed sales. Inventory sources: ${esc(Object.entries(D.status).map(([y,s])=>y+': '+s.state+' ('+(s.last_success||'no full scan')+')').join('; '))}. Confirm parts, hours, conditions and exact part numbers.</p></section><section><h2>Tool packing checklist</h2>${p.tools.map((t,i)=>`<label><input type="checkbox" data-k="tool${i}"> ${esc(t)}</label>`).join('')}</section>${p.stops.map((s,i)=>`<section><h2>Stop ${i+1} · ${esc(s.yard)}</h2><p>${esc(s.arrive)}–${esc(s.depart)} · ${esc(s.address)} · ${esc(s.phone)} · ${link(D.sources[s.yard],'Check inventory')}</p>${s.parts.map((o,j)=>`<article><label><input type="checkbox" data-k="task${i}-${j}"> <b>ROW ${esc(o.row)} · ${esc(o.vehicle)} · ${esc(o.part)}</b></label><small>${esc(o.color)} · VIN ${esc(o.vin)} · ${link(new URL(donorHref(o),location.origin).href,'Decode VIN & backup pulls')} · Added ${esc(o.added)}</small><p>Buy ${money(o.landed)} · target sale ${money(o.sale)} · net ${money(o.profit)} · ${esc(o.evidence)} (${o.count} comps) · ${o.minutes} min</p><p>${o.checkout_cap!=null?`<b>OEM:</b> ${esc(o.part_numbers.join(', '))} · <b>Max checkout:</b> ${money(o.checkout_cap)} incl. tax<br>`:''}<b>Where:</b> ${esc(o.location)}<br><b>Inspect:</b> ${esc(o.check)}<br><b>Tools:</b> ${esc(o.tools.join(', '))}</p><p>${link(o.sold_url,'eBay sold search')} ${o.comps.map(c=>link(c.url,money(c.price)+' '+c.sold_date+' '+c.status)).join(' · ')}</p></article>`).join('')}</section>`).join('')}<p><b>Safety:</b> no jacks/torches; avoid airbags/high-voltage parts. Verify exact fitment. Planned driving times are estimates.</p><button onclick="window.print()">Print / Save PDF</button><script>try{const key=${JSON.stringify('flipper-trip-'+D.account.username+'-'+D.plan.date+'-'+p.order.join('-'))};let saved=JSON.parse(localStorage.getItem(key)||'{}');document.querySelectorAll('[data-k]').forEach(e=>{e.checked=!!saved[e.dataset.k];e.onchange=()=>{saved[e.dataset.k]=e.checked;localStorage.setItem(key,JSON.stringify(saved))}})}catch(e){}<\/script></html>`;download('trip_pack_'+D.plan.date+'.html',out,'text/html;charset=utf-8')}
 function flat(o){return {yard:o.yard,row:o.row,vehicle:o.vehicle,vin:o.vin,color:o.color,added:o.added,part:o.part,rule_id:o.rule_id,oem_numbers:o.part_numbers?.join('; ')||'',priority:o.priority?'Inspect first':'',checkout_cap:o.checkout_cap??'',hold_reason:o.hold_reason||'',yard_cost:o.premium&&!o.price_known?'':o.cost,cost_with_tax:o.landed,sale_target:o.premium&&!o.market_verified?'':o.sale,ship_pack:o.shipping,fees:o.fees,reserve:o.reserve,modeled_profit:o.price_known===false||o.premium&&!o.market_verified?'':o.profit,roi:o.price_known===false||o.premium&&!o.market_verified?'':o.roi,price_source:o.price_source,evidence:o.evidence,usable_comps:o.count,latest_sale:o.latest,minutes:o.minutes,tools:o.tools.join('; '),where:o.location,inspection:o.check,sold_search:o.sold_url,field_status:o.picked}}
-load().then(openLinkedDonor);setInterval(async()=>{let was=D?.running, oldScan=D?.last_scan, oldStatus=JSON.stringify(D?.status),oldComps=JSON.stringify(D?.comp_refresh),oldChecks=JSON.stringify(D?.yard_checks);await load(false);if(D&&(was&&!D.running||oldScan!==D.last_scan||oldStatus!==JSON.stringify(D.status)||oldComps!==JSON.stringify(D.comp_refresh)||oldChecks!==JSON.stringify(D.yard_checks))&&['Day plan','Checked','Monitor','Inventory','Opportunities'].includes(tab)&&!document.querySelector('#content details[open]'))draw()},10000);
+load().then(openLinkedDonor);setInterval(async()=>{let was=D?.running, oldScan=D?.last_scan, oldStatus=JSON.stringify(D?.status),oldComps=JSON.stringify(D?.comp_refresh),oldChecks=JSON.stringify(D?.yard_checks);await load(false);if(D&&(was&&!D.running||oldScan!==D.last_scan||oldStatus!==JSON.stringify(D.status)||oldComps!==JSON.stringify(D.comp_refresh)||oldChecks!==JSON.stringify(D.yard_checks))&&['Day plan','Checked','Monitor','Inventory','Opportunities'].includes(tab)&&!document.querySelector('#content details[open]')&&!document.activeElement?.matches?.('#content input,#content select,#content textarea'))draw()},10000);
 </script><script>if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(rs=>rs.forEach(r=>r.unregister())).catch(()=>{})}if('caches' in window){caches.keys().then(ks=>ks.filter(k=>k.startsWith('flipper-')).forEach(k=>caches.delete(k))).catch(()=>{})}window.addEventListener('online',()=>load());</script></body></html>

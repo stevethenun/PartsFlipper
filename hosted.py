@@ -48,7 +48,7 @@ def merged_state(user):
  def key(r): return (r['rule_id'],r['url'].split('?')[0].rstrip('/')) if r['url'] else (r['rule_id'],r['sold_date'],r['price'],r['notes'])
  comps={key(r):r for r in shared['comps']}
  comps.update({key(r):r for r in profile['comps']})
- return {**shared,'settings':settings,'picks':profile['picks'],'yard_checks':profile.get('yard_checks',{}),'ledger':profile['ledger'],'comps':list(comps.values()),'phone_market':profile.get('phone_market',{}),'phone_market_links':profile.get('phone_market_links',{}),'phone_fit':profile.get('phone_fit',{}),'log':[]}
+ return {**shared,'settings':settings,'picks':profile['picks'],'yard_checks':profile.get('yard_checks',{}),'ledger':profile['ledger'],'comps':list(comps.values()),'phone_market':profile.get('phone_market',{}),'phone_market_links':profile.get('phone_market_links',{}),'phone_fit':profile.get('phone_fit',{}),'phone_estimates':profile.get('phone_estimates',{}),'log':[]}
 
 def revoke(user):
  for token,session in list(SESSIONS.items()):
@@ -185,6 +185,7 @@ class Hosted(app.Handler):
    return self.redirect('/',self.cookie(token,TTL))
   if not self.authenticated(): return self.send({'error':'Sign in required'},code=401)
   if path=='/api/vehicle-sales': return self.vehicle_sales_post()
+  if path=='/api/vehicle-estimate': return self.vehicle_sales_post(app.phone_estimates)
   if path=='/logout':
    with AUTH_LOCK: SESSIONS.pop(self.token(),None)
    return self.redirect('/login',self.cookie('',0))
@@ -196,7 +197,8 @@ class Hosted(app.Handler):
    if user==OWNER: return super().do_POST()
    if path=='/api/refresh': return self.send({'error':'The owner controls the shared scanner.'},code=403)
    return self.friend_post(user,path)
- def vehicle_sales_post(self):
+ def vehicle_sales_post(self,module=None):
+  module=module or app.phone_sales
   try:
    if not self.headers.get('Content-Type','').startswith('application/json'): raise ValueError('JSON required')
    n=int(self.headers.get('Content-Length','0'))
@@ -211,10 +213,10 @@ class Hosted(app.Handler):
    with AUTH_LOCK:
     if self.user()!=user: return self.send({'error':'Sign in required'},code=401)
     if user==OWNER:
-     count=app.store_owner_phone_sales(payload)
+     count=app.store_owner_phone_sales(payload,module)
     else:
      old=ACCOUNTS[user]['profile']; profile=copy.deepcopy(old)
-     count=app.phone_sales.save(profile,merged_state(user),payload,app)
+     count=module.save(profile,merged_state(user),payload,app)
      ACCOUNTS[user]['profile']=profile
      try: save_accounts()
      except OSError:
