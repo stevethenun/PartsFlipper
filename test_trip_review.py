@@ -108,11 +108,55 @@ class TripReviewTest(unittest.TestCase):
         state = {'comps': self.state['comps'] + [{**comp('x', '1', 50, '2026-12-20')}],  # future: ignored
                  'feed_market': self.state['feed_market'],
                  'comp_refresh': {'success': '2026-12-11T19:00:00-06:00', 'market_success': '2026-12-11T19:30:00-06:00',
-                                  'failed': '2026-12-11T19:45:00-06:00', 'failure': 'Researched sold-price file could not be read'}}
+                                  'market_failed': '2026-12-11T19:45:00-06:00'}}
         fresh = app.sold_freshness(state)
         self.assertEqual(fresh['newest_sale'], '2026-11-28')
         self.assertEqual(fresh['checked'], '2026-12-11T19:30:00-06:00')
-        self.assertGreater(fresh['failed'], fresh['checked'])
+        self.assertEqual([f['source'] for f in fresh['failures']], ['market'])
+
+    def fresh(self, **refresh):
+        return app.sold_freshness({'comps': [], 'comp_refresh': refresh})
+
+    def test_each_source_is_judged_against_its_own_success(self):
+        # Daily broke at 16:00; market recovered later at 16:00:01. Daily must still warn.
+        f = self.fresh(daily_success='2026-12-11T15:00:00-06:00', daily_failed='2026-12-11T16:00:00-06:00',
+                       market_success='2026-12-11T16:00:01-06:00')
+        self.assertEqual([x['source'] for x in f['failures']], ['daily'])
+        self.assertEqual(f['failures'][0]['last_good'], '2026-12-11T15:00:00-06:00')
+        # Reverse direction: market broke later than daily's success; daily is healthy.
+        f = self.fresh(daily_success='2026-12-11T16:00:01-06:00', market_success='2026-12-11T15:00:00-06:00',
+                       market_failed='2026-12-11T16:00:00-06:00')
+        self.assertEqual([x['source'] for x in f['failures']], ['market'])
+        # Both broken, then each recovers on its own.
+        f = self.fresh(daily_success='2026-12-11T10:00:00-06:00', daily_failed='2026-12-11T11:00:00-06:00',
+                       market_success='2026-12-11T10:00:00-06:00', market_failed='2026-12-11T11:30:00-06:00')
+        self.assertEqual({x['source'] for x in f['failures']}, {'daily', 'market'})
+        f = self.fresh(daily_success='2026-12-11T12:00:00-06:00', daily_failed='2026-12-11T11:00:00-06:00',
+                       market_success='2026-12-11T10:00:00-06:00', market_failed='2026-12-11T11:30:00-06:00')
+        self.assertEqual([x['source'] for x in f['failures']], ['market'])
+        f = self.fresh(daily_success='2026-12-11T12:00:00-06:00', daily_failed='2026-12-11T11:00:00-06:00',
+                       market_success='2026-12-11T12:00:01-06:00', market_failed='2026-12-11T11:30:00-06:00')
+        self.assertEqual(f['failures'], [])
+        # Never succeeded at all still warns.
+        self.assertEqual([x['source'] for x in self.fresh(market_failed='2026-12-11T11:00:00-06:00')['failures']], ['market'])
+
+    def test_all_rejected_file_is_a_failure_but_header_only_is_not(self):
+        header = 'part_number,make,model,year,part_type,sold_date,price,status,url\n'
+        good = self.state['feed_market']
+        state = copy.deepcopy(app.STATE)
+        state.update(comp_refresh={}, feed_market=dict(good))
+        bad_rows = header + ',Chevrolet,Silverado 1500,2004,overhead-console,2026-11-20,-5,displayed,https://www.ebay.com/itm/300000000009\n'
+        with patch.object(app, 'STATE', state), patch.object(app, 'save'):
+            with patch.object(app, 'fetch', return_value=bad_rows):
+                self.assertIsNone(app.refresh_market_feed())
+            self.assertEqual(state['feed_market'], good)
+            self.assertTrue(state['comp_refresh']['market_failed'])
+            self.assertNotIn('market_success', state['comp_refresh'])
+            self.assertEqual([x['source'] for x in app.sold_freshness(state)['failures']], ['market'])
+            with patch.object(app, 'fetch', return_value=header):
+                self.assertEqual(app.refresh_market_feed(), 0)
+            self.assertEqual(state['feed_market'], good)
+            self.assertEqual(app.sold_freshness(state)['failures'], [])
 
     def test_failed_daily_file_keeps_earlier_prices(self):
         state = copy.deepcopy(app.STATE)
@@ -129,8 +173,10 @@ class TripReviewTest(unittest.TestCase):
             app.refresh_comps()
         refresh = state['comp_refresh']
         self.assertNotIn('success', refresh)
-        self.assertTrue(refresh['failed'])
+        self.assertTrue(refresh['daily_failed'])
+        self.assertNotIn('daily_success', refresh)
         self.assertTrue(refresh['market_success'])
+        self.assertEqual([x['source'] for x in app.sold_freshness(state)['failures']], ['daily'])
         self.assertEqual(refresh['state'], 'Some sold-price files could not be read — earlier prices kept')
         self.assertEqual(len(state['comps']), 3)
         self.assertTrue(state['feed_market'])  # header-only file keeps the last good research

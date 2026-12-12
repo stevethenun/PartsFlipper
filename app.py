@@ -615,6 +615,12 @@ def refresh_market_feed():
    stamp=now().isoformat()
    STATE['comp_refresh'].update(market_failed=stamp,failed=stamp,failure='Researched sold-price file could not be read'); save()
   return None
+ if result['rejected'] and not result['accepted']:
+  # A file with rows where none are usable is a broken file, unlike an intentional header-only one.
+  with LOCK:
+   stamp=now().isoformat()
+   STATE['comp_refresh'].update(market_failed=stamp,failed=stamp,failure='Researched sold-price file had no usable rows',market_rejected=result['rejected']); save()
+  return None
  with LOCK:
   if result['accepted']: STATE['feed_market']=result['market']
   STATE['comp_refresh'].update(market_success=now().isoformat(),market_rows=result['accepted'],market_rejected=result['rejected']); save()
@@ -650,7 +656,7 @@ def refresh_comps():
      ok=False
      with LOCK:
       stamp=now().isoformat()
-      STATE['comp_refresh'].update(failed=stamp,failure='Daily sold-price file could not be read'); save()
+      STATE['comp_refresh'].update(daily_failed=stamp,failed=stamp,failure='Daily sold-price file could not be read'); save()
     else:
      count+=daily_rows
      with LOCK:
@@ -670,7 +676,7 @@ def refresh_comps():
   except Exception:
    with LOCK:
     stamp=now().isoformat()
-    STATE['comp_refresh'].update(state='Comps file/feed refresh failed — saved comps retained',failed=stamp,failure='Sold-price import failed'); save()
+    STATE['comp_refresh'].update(state='Comps file/feed refresh failed — saved comps retained',import_failed=stamp,failed=stamp,failure='Sold-price import failed'); save()
  finally:
   refresh_sweep()
   COMP_LOCK.release()
@@ -1186,8 +1192,17 @@ def sold_freshness(state):
   for entry in (state.get(source) or {}).values():
    for c in entry.get('sales',[]): consider(c)
  r=state.get('comp_refresh',{})
+ # Each source is judged only against its own last success, so a recovered file never hides a broken one.
+ failures=[]
+ for source,label,good,bad in (('daily','Daily sold-price file','daily_success','daily_failed'),
+                              ('market','Researched sold-price file','market_success','market_failed'),
+                              ('import','Sold-price import','success','import_failed')):
+  failed=r.get(bad) or ''
+  if failed and failed>(r.get(good) or ''): failures.append({'source':source,'label':label,'failed':failed,'last_good':r.get(good) or ''})
  checked=max(r.get(k) or '' for k in ('success','daily_success','market_success'))
- return {'checked':checked,'failed':r.get('failed',''),'failure':r.get('failure',''),'newest_sale':newest}
+ latest=max(failures,key=lambda f:f['failed'],default=None)
+ return {'checked':checked,'failures':failures,'failed':latest['failed'] if latest else '',
+         'failure':(latest['label']+' could not be read') if latest else '','newest_sale':newest}
 
 def view(state=None):
  state=STATE if state is None else state

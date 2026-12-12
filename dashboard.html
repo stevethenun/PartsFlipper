@@ -233,7 +233,7 @@ function soldFreshness(){
  const newest=f.newest_sale?new Date(f.newest_sale+'T12:00:00').toLocaleDateString([],{month:'short',day:'numeric'}):'';
  let text=f.checked?'Sold prices updated '+when(f.checked):'Sold prices not loaded yet';
  if(newest)text+=' · newest sale '+newest;
- if(f.failed&&(!f.checked||f.failed>f.checked))text+=' · last check failed '+when(f.failed)+(f.checked?', showing earlier prices':'');
+ for(const x of f.failures||[])text+=' · '+x.label.toLowerCase()+' check failed '+when(x.failed)+(x.last_good||f.checked?', showing earlier prices':'');
  return text;
 }
 function tripQuery(){
