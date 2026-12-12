@@ -21,7 +21,7 @@ class BackgroundCompTest(unittest.TestCase):
             raise AssertionError(url)
         with patch.object(app,'STATE',state),patch.object(app,'save'),patch.object(app,'fetch',side_effect=local_fetch),             patch.object(app,'request_comp_refresh',side_effect=app.refresh_comps),patch.object(app.time,'sleep',side_effect=StopIteration):
             with self.assertRaises(StopIteration):app.scheduler()
-        self.assertEqual(observed,[app.DAILY_COMP_FEED,app.SWEEP_FEED])
+        self.assertEqual(observed,[app.DAILY_COMP_FEED,app.MARKET_FEED,app.SWEEP_FEED])
         self.assertEqual(state['comp_refresh']['rows'],1)
         self.assertEqual(state['comp_refresh']['daily_rows'],1)
         self.assertTrue(state['comp_refresh']['daily_success'])
