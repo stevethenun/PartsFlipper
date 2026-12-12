@@ -8,6 +8,7 @@ import vehicle_first
 import search_terms
 import market_feed
 import phone_sales
+import phone_estimates
 import research_list
 from html.parser import HTMLParser
 from urllib.request import Request, urlopen
@@ -456,11 +457,12 @@ def with_sale_photo(comp):
  photo=ebay_photo_url(comp.get('photo_url')) or ebay_photo_url(SOLD_PHOTOS.get(item))
  return {**comp,'photo_url':photo} if photo else comp
 
-def store_owner_phone_sales(payload):
+def store_owner_phone_sales(payload, module=None):
+ module=module or phone_sales
  with LOCK:
-  prior={field:STATE.get(field,{}) for field in ('phone_market','phone_market_links','phone_fit')}
+  prior={field:STATE.get(field,{}) for field in ('phone_market','phone_market_links','phone_fit','phone_estimates')}
   updated=prior.copy()
-  count=phone_sales.save(updated,STATE,payload,__import__(__name__))
+  count=module.save(updated,STATE,payload,__import__(__name__))
   STATE.update(updated)
   try: save()
   except OSError:
@@ -1329,6 +1331,8 @@ class Handler(BaseHTTPRequestHandler):
     log(f'Imported {count} sold comparable(s)')
    elif path=='/api/vehicle-sales':
     return self.send({'ok':True,'count':store_owner_phone_sales(p)})
+   elif path=='/api/vehicle-estimate':
+    return self.send({'ok':True,'saved':store_owner_phone_sales(p,phone_estimates)})
    elif path=='/api/yard-check':
     with LOCK:
      updated={'yard_checks':STATE.get('yard_checks',{})}

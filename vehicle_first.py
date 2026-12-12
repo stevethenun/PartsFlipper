@@ -227,6 +227,7 @@ class Pipeline:
             if usable: self.historical_max[k]=max(usable)
         self.phone_links=state.get('phone_market_links',{})
         self.phone_fit=state.get('phone_fit',{})
+        self.estimates=state.get('phone_estimates',{})
         self.active_generic=set(self.phone_links)|{k.removeprefix('ballpark:') for k in self.evidence if k.startswith('ballpark:')}
         self.active_generic_by_model=defaultdict(set)
         for k in self.active_generic:
@@ -371,6 +372,9 @@ class Pipeline:
                              'sold_date':sale['sold_date'],'url':sale['url']}
         last_sale=(self.older_sale(k) if market is None and single_sale is None
                    and not k.startswith(('research:','research-local:','ballpark:')) else None)
+        mine=self.estimates.get(scope+'|'+pid)
+        estimate=({'price':mine['price'],'entered':mine.get('entered',''),
+                   'gross':round(mine['price']-yard_cost,2) if yard_cost is not None else None} if mine else None)
         enough=bool(market and market['count']>=2)
         tier=('priced' if known and enough and cost and not cost.get('reference') else
               'quote' if market and (not cost or cost.get('reference')) else 'inspect' if market else 'research')
@@ -383,6 +387,7 @@ class Pipeline:
              'low_value':priority<55 and market is None and ballpark is None and single_sale is None and last_sale is None,
              'single_sale':single_sale,'last_sale':last_sale,'ballpark_median':ballpark['median'] if ballpark else None,
              'ballpark_gross':ballpark_gross,'ballpark_count':ballpark['count'] if ballpark else 0,
+             'estimate':estimate,
              'checked':pid in alias_checks or any(o in alias_checks for o in extra.get('aliases',[]))}
         if detail:
             out.update(extra, cost=cost, sold_url=self.app.sold_link(query),ballpark_market=ballpark,

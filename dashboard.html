@@ -353,7 +353,9 @@ function vehiclePart(p){
  ${p.last_sale&&!p.single_sale?`<p class="pull-meta"><strong>Last recorded sale: ${money(p.last_sale.price)}</strong> · ${link(p.last_sale.url,'sold '+p.last_sale.sold_date)}${Number(p.last_sale.count)>1?` · ${Number(p.last_sale.count)} sales on record`:''} · older than your sold-price window, so not counted in totals</p>`:''}
  ${p.ballpark_median!=null?`<p class="pull-meta"><strong>Model-wide ballpark (any style): ${money(p.ballpark_median)}</strong> · ${esc(p.ballpark_scope||'same generation')} · ${Number(p.ballpark_count)||0} sales${p.ballpark_gross!=null?` · ${money(p.ballpark_gross)} estimated after yard cost`:''} · ranking only, not in verified totals</p>`:''}
  ${p.market?`<p class="pull-meta">${p.count} sold listing${p.count===1?'':'s'}: ${p.market.sales.slice(0,3).map(c=>link(c.url,money(c.price)+' on '+c.sold_date)).join(' · ')}${p.count>3?' · more below':''}</p>`:''}
- <div class="vf-market-actions">${link(p.sold_url,'Search eBay sold items')}<button type="button" data-add-vehicle-sale data-scope="${esc(p.ballpark_scope||'same generation')}" data-oem="${esc(p.numbers?.length===1?p.numbers[0]:'')}" ${offline?'disabled':''}>Add sold prices</button></div>
+ <div class="vf-market-actions">${link(p.sold_url,'Search eBay sold items')}<button type="button" data-add-vehicle-sale data-scope="${esc(p.ballpark_scope||'same generation')}" data-oem="${esc(p.numbers?.length===1?p.numbers[0]:'')}" ${offline?'disabled':''}>Add sold prices</button><button type="button" data-my-estimate="${esc(p.estimate?p.estimate.price:'')}" ${offline?'disabled':''}>${p.estimate?'Edit my estimate':'My estimate'}</button></div>
+ ${p.estimate?`<p class="pull-meta"><strong>My estimate: ${money(p.estimate.price)}</strong>${p.estimate.gross!=null?` · ${money(p.estimate.gross)} after yard cost`:''} · your guess, not a sold price, not in any total</p>`:''}
+ <div data-vf-est></div>
  <div data-vf-sale-editor></div>
  <div class="pull-actions vf-checks">${['part_found','part_gone'].map(k=>`<button type="button" data-check="${k}" data-id="${esc(p.id)}" ${offline||savingCheck?'disabled':''}>${checkLabels[k]}</button>`).join('')}</div>
  <details><summary>All sold listings, tools &amp; notes · ${tiers[p.tier]}</summary>
@@ -584,6 +586,7 @@ async function viewVehicle(y,id,reload=false,ui={}){
    card.scrollIntoView({block:'start',behavior:'smooth'});
   });
   donorContent.querySelectorAll('[data-add-vehicle-sale]').forEach(b=>b.onclick=()=>editVehicleSales(b));
+  donorContent.querySelectorAll('[data-my-estimate]').forEach(b=>b.onclick=()=>editEstimate(b));
   if(ui.part){
     const card=[...donorContent.querySelectorAll('[data-vf-part]')].find(p=>p.dataset.vfPart===ui.part);
     if(card){
@@ -594,6 +597,22 @@ async function viewVehicle(y,id,reload=false,ui={}){
     }
   }
  }catch(e){if(seq===vehicleRequest&&donorSheet.open)donorContent.textContent=e.message;}
+}
+function editEstimate(button){
+ const card=button.closest('[data-vf-part]'),box=card.querySelector('[data-vf-est]');
+ if(box.firstElementChild){box.textContent='';return}
+ box.innerHTML=`<form class="vf-est-form"><label>My estimate, USD (not a sold price)<input name="price" type="number" inputmode="decimal" min="0.01" step="0.01" value="${esc(button.dataset.myEstimate)}"></label><button type="submit">Save</button>${button.dataset.myEstimate?'<button type="button" data-clear>Clear</button>':''}<small class="vf-est-msg" role="status"></small></form>`;
+ const form=box.firstElementChild,msg=form.querySelector('small');
+ const send=async price=>{
+  const selected=[donorContent.dataset.vfYard,donorContent.dataset.vfId];
+  msg.textContent='Saving…';
+  try{await api('vehicle-estimate',{id:card.dataset.vfPart,price});await load();
+   if(donorSheet.open)await viewVehicle(...selected,true,{part:card.dataset.vfPart,notice:'Estimate saved.'});toast('Estimate saved')}
+  catch(e){msg.textContent=e.message}
+ };
+ form.onsubmit=e=>{e.preventDefault();const v=form.elements.price.value.trim();if(!v){msg.textContent='Enter a price or tap Clear.';return}send(Number(v))};
+ form.querySelector('[data-clear]')?.addEventListener('click',()=>send(null));
+ form.elements.price.focus();
 }
 function timedTrip(p){
  const r=D.trip_readiness||{};
