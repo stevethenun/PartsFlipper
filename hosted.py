@@ -103,7 +103,7 @@ class Hosted(app.Handler):
   return origin=='https://'+self.headers.get('Host','')
  def do_GET(self):
   path=urlparse(self.path).path
-  if path=='/health': return self.send({'ok':True})
+  if path=='/health': return self.send({'ok':True,'version':os.environ.get('RENDER_GIT_COMMIT','')[:7]})
   if path in ('/manifest.webmanifest','/icon-192.png','/icon-512.png','/apple-touch-icon.png'): return super().do_GET()
   if path=='/login':
    if self.authenticated(): return self.redirect('/')

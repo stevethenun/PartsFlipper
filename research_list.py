@@ -2,6 +2,7 @@
 from datetime import date
 from heapq import nsmallest
 import re
+import search_terms
 
 import premium
 from vehicle_first import key, label, oem_number
@@ -96,7 +97,7 @@ def page(pipeline, options=None):
                     numbers=[n for n in numbers if oem_number(n)==sku] or [sku]
                 # Curated variants without an OEM number still belong in the queue.
                 # The form requires the user to supply an exact OEM number before saving.
-                query=numbers[0]+' OEM used' if len(numbers)==1 else row['query']
+                query=numbers[0] if len(numbers)==1 else row['query']
                 put(exact,family,row,v,donor,query,numbers,generation,historical.get(family),
                     row['priority'],current)
             if section!='ballpark' and row['rule_id'].startswith('vf-') and family.startswith('research'):
@@ -107,7 +108,7 @@ def page(pipeline, options=None):
                         continue
                     number=alias.removeprefix('oem:')
                     if oem_number(number)==number:
-                        put(exact,alias,row,v,donor,number+' OEM used',[number],generation,
+                        put(exact,alias,row,v,donor,number,[number],generation,
                             historical.get(alias),row['priority'],current)
             if section!='exact' and row['ballpark_count']<2 and re.search(r'^research:.*:\d{4}-\d{4}:',scope_key):
                 bucket='ballpark:'+scope_key
@@ -126,7 +127,7 @@ def page(pipeline, options=None):
             row,v,query,numbers,generation,best,current=data
             part=row['part']
             if identity.startswith('ballpark:'):
-                part,query=_generic_search(row['scope_key'],row,query)
+                part,query=_generic_search(row['scope_key'],row,v)
             cleaned.append({'id':row['id'],'family_key':identity,'scope_key':row['scope_key'],'part':part,
                            'query':query,'numbers':numbers,'generation':generation,'yard':v['yard'],
                            'vehicle':label(v),'vin':v.get('vin',''),'row':v.get('row',''),'current':current,
@@ -139,8 +140,12 @@ def page(pipeline, options=None):
             'ballpark':bp,'ballpark_total':bt,'ballpark_next_offset':bn,'window':pipeline.window}
 
 
-def _generic_search(scope_key,row,model_query):
-    name=scope_key.rsplit(':',1)[-1].replace('-',' ')
+def _generic_search(scope_key,row,v):
+    # scope_key is research:MAKE:MODEL:GENERATION:part-id; search the way eBay titles read.
+    bits=scope_key.split(':')
+    part_id=bits[-1]
+    name=part_id.replace('-',' ')
     if not re.search('[a-z]',name,re.I):
         name=row['part']
-    return name.title(),model_query+' '+name+' OEM used'
+    make,model=(bits[1],bits[2]) if bits[0]=='research' and len(bits)>=5 else (v.get('make',''),v.get('model',''))
+    return name.title(),search_terms.generic_query(make,model,part_id,row['part'])

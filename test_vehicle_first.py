@@ -39,11 +39,41 @@ class VehicleFirstTest(unittest.TestCase):
         self.assertTrue(all(p['gross'] is None for p in parts))
         self.assertFalse(any(p['rule_id']=='generic-manual' for p in parts))
     def test_median_distinct_window_and_core(self):
+        self.state['settings']['sold_days']=60
         found=next(x for x in self.donor()['parts'] if x['rule_id']=='obs-cup')
         self.assertEqual((found['count'],found['median'],found['price'],found['gross'],found['tier']),(2,60,11,49,'priced'))
         self.assertEqual(self.pipe().summary()[0]['cars'][0]['gross'],49)
-        self.state['settings']['vehicle_sold_days']=90
+        self.state['settings']['sold_days']=90
         self.assertEqual(next(x for x in self.donor()['parts'] if x['rule_id']=='obs-cup')['median'],80)
+    def test_default_window_is_90_days(self):
+        self.state['settings']=app.DEFAULTS.copy()
+        found=next(x for x in self.donor()['parts'] if x['rule_id']=='obs-cup')
+        # Sales from Nov 26, Oct 18 and Sep 26 all count; the offer-unknown and future sales don't.
+        self.assertEqual((found['count'],found['median'],found['gross']),(3,80,69))
+        self.assertEqual(self.pipe().window,90)
+    def test_several_sales_outside_60_days_still_show_by_default(self):
+        # Like the RX 400h actuator: several sales 61-90 days old and none newer.
+        self.state['comps']=[self.comp('611111111111',420,'2026-09-20'),self.comp('622222222222',480,'2026-10-01')]
+        self.state['settings']=app.DEFAULTS.copy()
+        found=next(x for x in self.donor()['parts'] if x['rule_id']=='obs-cup')
+        self.assertEqual((found['count'],found['median']),(2,450))
+        self.assertIsNotNone(found['gross'])
+    def test_older_sale_shown_but_not_counted(self):
+        self.state['comps']=[self.comp('711111111111',95,'2026-06-01'),self.comp('722222222222',120,'2026-07-15')]
+        found=next(x for x in self.donor()['parts'] if x['rule_id']=='obs-cup')
+        self.assertIsNone(found['median'])
+        self.assertIsNone(found['gross'])
+        self.assertEqual((found['last_sale']['price'],found['last_sale']['sold_date'],found['last_sale']['count']),(120,'2026-07-15',2))
+        self.assertIsNone(self.pipe().summary()[0]['cars'][0]['total'])
+    def test_part_links_use_short_searches(self):
+        parts=self.donor()['parts']
+        from urllib.parse import urlsplit,parse_qs
+        searches={p['rule_id']:parse_qs(urlsplit(p['sold_url']).query)['_nkw'][0] for p in parts}
+        self.assertEqual(searches['vf-alternator'],'F150 alternator')
+        self.assertEqual(searches['obs-cup'],'F150 cup holder')
+        for text in searches.values():
+            self.assertNotRegex(text,r'(?i)\b(oem|used)\b|\b(19|20)\d\d\b')
+            self.assertLessEqual(len([w for w in text.split() if not w.startswith('-')]),6)
     def test_absent_local_price_never_adds_profit(self):
         self.state['vehicle_yard_prices']={}
         self.assertEqual(next(x for x in self.donor()['parts'] if x['rule_id']=='obs-cup')['tier'],'quote')
