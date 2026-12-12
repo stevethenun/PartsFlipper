@@ -1,0 +1,1503 @@
+[
+  {
+    "id": "engine-control-module",
+    "name": "Engine control module",
+    "system": "Control modules",
+    "min_year": 1996,
+    "prices": {
+      "MN": "ELECTRONIC CONTROL MODULE",
+      "Pull-A-Part Memphis": "MODULE - ENGINE / POWERTRAIN CONTROL"
+    },
+    "priority": 40
+  },
+  {
+    "id": "transmission-control-module",
+    "name": "Transmission control module",
+    "system": "Control modules",
+    "min_year": 1996,
+    "requires": "automatic",
+    "priority": 40
+  },
+  {
+    "id": "body-control-module",
+    "name": "Body control module",
+    "system": "Control modules",
+    "min_year": 1996,
+    "priority": 40
+  },
+  {
+    "id": "abs-hydraulic-actuator",
+    "name": "ABS hydraulic actuator",
+    "system": "Control modules",
+    "min_year": 1990,
+    "requires": "abs",
+    "prices": {
+      "MN": "ABS PUMP"
+    },
+    "exclusive": "abs",
+    "priority": 100
+  },
+  {
+    "id": "abs-pump-motor",
+    "name": "ABS pump motor",
+    "system": "Control modules",
+    "min_year": 1990,
+    "requires": "abs",
+    "exclusive": "abs",
+    "priority": 40
+  },
+  {
+    "id": "electronic-power-steering-controller",
+    "name": "Electronic power steering controller",
+    "system": "Control modules",
+    "min_year": 2005,
+    "requires": "electric-steering",
+    "priority": 40
+  },
+  {
+    "id": "parking-aid-module",
+    "name": "Parking aid module",
+    "system": "Control modules",
+    "min_year": 2000,
+    "priority": 40
+  },
+  {
+    "id": "door-control-module",
+    "name": "Door control module",
+    "system": "Control modules",
+    "min_year": 1998,
+    "priority": 40
+  },
+  {
+    "id": "headlamp-control-module",
+    "name": "Headlamp control module",
+    "system": "Control modules",
+    "min_year": 2000,
+    "priority": 40
+  },
+  {
+    "id": "gateway-module",
+    "name": "Gateway module",
+    "system": "Control modules",
+    "min_year": 2005,
+    "priority": 40
+  },
+  {
+    "id": "transfer-case-control-module",
+    "name": "Transfer case control module",
+    "system": "Control modules",
+    "min_year": 1995,
+    "requires": "four-wheel-drive",
+    "priority": 40
+  },
+  {
+    "id": "fuel-pump-driver-module",
+    "name": "Fuel pump driver module",
+    "system": "Control modules",
+    "min_year": 1996,
+    "requires": "combustion",
+    "priority": 40
+  },
+  {
+    "id": "glow-plug-control-module",
+    "name": "Glow plug control module",
+    "system": "Control modules",
+    "min_year": 1996,
+    "requires": "diesel",
+    "priority": 40
+  },
+  {
+    "id": "cruise-control-servo",
+    "name": "Cruise control servo",
+    "system": "Control modules",
+    "min_year": 1980,
+    "requires": "combustion",
+    "priority": 40
+  },
+  {
+    "id": "instrument-cluster",
+    "name": "Instrument cluster",
+    "system": "Infotainment",
+    "prices": {
+      "MN": "INSTRUMENT CLUSTER",
+      "Pickers Texarkana": "INSTRUMENT CLUSTER",
+      "Pull-A-Part Memphis": "INSTRUMENT CLUSTER ASSEMBLY",
+      "UAPI Texarkana": "INSTRUMENT CLUSTER - NO REFUND"
+    },
+    "exclusive": "cluster",
+    "priority": 40
+  },
+  {
+    "id": "radio-head-unit",
+    "name": "Radio head unit",
+    "system": "Infotainment",
+    "requires": "radio",
+    "exclusive": "radio",
+    "prices": {
+      "MN": "RADIO"
+    },
+    "priority": 40
+  },
+  {
+    "id": "navigation-display",
+    "name": "Navigation display",
+    "system": "Infotainment",
+    "min_year": 1998,
+    "requires": "radio",
+    "exclusive": "radio",
+    "prices": {
+      "MN": "NAVIGATION UNIT"
+    },
+    "priority": 40
+  },
+  {
+    "id": "infotainment-control-module",
+    "name": "Infotainment control module",
+    "system": "Infotainment",
+    "min_year": 2005,
+    "requires": "radio",
+    "exclusive": "radio",
+    "priority": 40
+  },
+  {
+    "id": "audio-amplifier",
+    "name": "Audio amplifier",
+    "system": "Infotainment",
+    "min_year": 1985,
+    "requires": "radio",
+    "prices": {
+      "MN": "AMPLIFIER/EQUALIZER",
+      "Pickers Texarkana": "AMPLIFIER",
+      "Pull-A-Part Memphis": "AMPLIFIER"
+    },
+    "priority": 40,
+    "exclusive": "audio-amp"
+  },
+  {
+    "id": "front-door-speaker",
+    "name": "Front door speaker",
+    "system": "Infotainment",
+    "min_year": 1985,
+    "requires": "radio",
+    "priority": 40,
+    "prices": {
+      "MN": "SPEAKER"
+    }
+  },
+  {
+    "id": "rear-speaker",
+    "name": "Rear speaker",
+    "system": "Infotainment",
+    "min_year": 1985,
+    "requires": "radio",
+    "priority": 40,
+    "prices": {
+      "MN": "SPEAKER"
+    }
+  },
+  {
+    "id": "oem-subwoofer",
+    "name": "OEM subwoofer",
+    "system": "Infotainment",
+    "min_year": 1990,
+    "requires": "radio",
+    "priority": 40
+  },
+  {
+    "id": "cd-changer",
+    "name": "CD changer",
+    "system": "Infotainment",
+    "min_year": 1990,
+    "requires": "radio",
+    "priority": 40
+  },
+  {
+    "id": "rear-entertainment-screen",
+    "name": "Rear entertainment screen",
+    "system": "Infotainment",
+    "min_year": 1995,
+    "requires": "radio",
+    "priority": 40
+  },
+  {
+    "id": "center-dash-clock",
+    "name": "Center dash clock",
+    "system": "Infotainment",
+    "prices": {
+      "MN": "CLOCK"
+    },
+    "priority": 40
+  },
+  {
+    "id": "usb-media-hub",
+    "name": "USB media hub",
+    "system": "Infotainment",
+    "min_year": 2005,
+    "priority": 40
+  },
+  {
+    "id": "steering-wheel-audio-switch",
+    "name": "Steering wheel audio switch",
+    "system": "Infotainment",
+    "min_year": 1995,
+    "priority": 40
+  },
+  {
+    "id": "hands-free-microphone",
+    "name": "Hands-free microphone",
+    "system": "Infotainment",
+    "min_year": 1995,
+    "priority": 40
+  },
+  {
+    "id": "left-halogen-headlamp",
+    "name": "Left halogen headlamp",
+    "system": "Exterior lighting and mirrors",
+    "requires": "halogen-left",
+    "exclusive": "headlamp-left",
+    "priority": 40,
+    "prices": {
+      "MN": "HEADLAMP"
+    }
+  },
+  {
+    "id": "right-halogen-headlamp",
+    "name": "Right halogen headlamp",
+    "system": "Exterior lighting and mirrors",
+    "requires": "halogen-right",
+    "exclusive": "headlamp-right",
+    "priority": 40,
+    "prices": {
+      "MN": "HEADLAMP"
+    }
+  },
+  {
+    "id": "left-hid-headlamp",
+    "name": "Left HID headlamp",
+    "system": "Exterior lighting and mirrors",
+    "min_year": 1990,
+    "requires": "hid-left",
+    "exclusive": "headlamp-left",
+    "prices": {
+      "MN": "HEADLAMP HID"
+    },
+    "priority": 40
+  },
+  {
+    "id": "right-hid-headlamp",
+    "name": "Right HID headlamp",
+    "system": "Exterior lighting and mirrors",
+    "min_year": 1990,
+    "requires": "hid-right",
+    "exclusive": "headlamp-right",
+    "prices": {
+      "MN": "HEADLAMP HID"
+    },
+    "priority": 40
+  },
+  {
+    "id": "left-led-headlamp",
+    "name": "Left LED headlamp",
+    "system": "Exterior lighting and mirrors",
+    "min_year": 2000,
+    "requires": "led-left",
+    "exclusive": "headlamp-left",
+    "priority": 40
+  },
+  {
+    "id": "right-led-headlamp",
+    "name": "Right LED headlamp",
+    "system": "Exterior lighting and mirrors",
+    "min_year": 2000,
+    "requires": "led-right",
+    "exclusive": "headlamp-right",
+    "priority": 40
+  },
+  {
+    "id": "left-hid-ballast",
+    "name": "Left HID ballast",
+    "system": "Exterior lighting and mirrors",
+    "min_year": 1990,
+    "requires": "hid-left",
+    "exclusive": "headlamp-left",
+    "priority": 40
+  },
+  {
+    "id": "right-hid-ballast",
+    "name": "Right HID ballast",
+    "system": "Exterior lighting and mirrors",
+    "min_year": 1990,
+    "requires": "hid-right",
+    "exclusive": "headlamp-right",
+    "priority": 40
+  },
+  {
+    "id": "left-tail-lamp",
+    "name": "Left tail lamp",
+    "system": "Exterior lighting and mirrors",
+    "exclusive": "tail-left",
+    "prices": {
+      "MN": "TAILLIGHT",
+      "Pickers Texarkana": "TAIL LIGHT ASSEMBLY",
+      "Pull-A-Part Memphis": "TAILLIGHT ASSEMBLY - SINGLE SIDE",
+      "UAPI Texarkana": "TAIL LIGHT - NO REFUND"
+    },
+    "priority": 40
+  },
+  {
+    "id": "right-tail-lamp",
+    "name": "Right tail lamp",
+    "system": "Exterior lighting and mirrors",
+    "exclusive": "tail-right",
+    "prices": {
+      "MN": "TAILLIGHT",
+      "Pickers Texarkana": "TAIL LIGHT ASSEMBLY",
+      "Pull-A-Part Memphis": "TAILLIGHT ASSEMBLY - SINGLE SIDE",
+      "UAPI Texarkana": "TAIL LIGHT - NO REFUND"
+    },
+    "priority": 40
+  },
+  {
+    "id": "left-fog-lamp",
+    "name": "Left fog lamp",
+    "system": "Exterior lighting and mirrors",
+    "min_year": 1980,
+    "priority": 40,
+    "prices": {
+      "MN": "FOG LIGHT",
+      "Pull-A-Part Memphis": "FOG LAMP (EACH)"
+    }
+  },
+  {
+    "id": "right-fog-lamp",
+    "name": "Right fog lamp",
+    "system": "Exterior lighting and mirrors",
+    "min_year": 1980,
+    "priority": 40,
+    "prices": {
+      "MN": "FOG LIGHT",
+      "Pull-A-Part Memphis": "FOG LAMP (EACH)"
+    }
+  },
+  {
+    "id": "third-brake-lamp",
+    "name": "Third brake lamp",
+    "system": "Exterior lighting and mirrors",
+    "min_year": 1986,
+    "priority": 40,
+    "prices": {
+      "MN": "THIRD BRAKE LIGHT"
+    }
+  },
+  {
+    "id": "license-plate-light",
+    "name": "License plate light",
+    "system": "Exterior lighting and mirrors",
+    "priority": 40
+  },
+  {
+    "id": "left-side-mirror",
+    "name": "Left side mirror",
+    "system": "Exterior lighting and mirrors",
+    "exclusive": "mirror-left",
+    "prices": {
+      "MN": "MIRROR-DOOR"
+    },
+    "priority": 40
+  },
+  {
+    "id": "right-side-mirror",
+    "name": "Right side mirror",
+    "system": "Exterior lighting and mirrors",
+    "exclusive": "mirror-right",
+    "prices": {
+      "MN": "MIRROR-DOOR"
+    },
+    "priority": 40
+  },
+  {
+    "id": "interior-rearview-mirror",
+    "name": "Interior rearview mirror",
+    "system": "Exterior lighting and mirrors",
+    "prices": {
+      "MN": "MIRROR INTERIOR"
+    },
+    "priority": 40
+  },
+  {
+    "id": "mirror-adjustment-switch",
+    "name": "Mirror adjustment switch",
+    "system": "Exterior lighting and mirrors",
+    "priority": 40
+  },
+  {
+    "id": "forward-exterior-camera",
+    "name": "Forward exterior camera",
+    "system": "Exterior lighting and mirrors",
+    "min_year": 2005,
+    "priority": 75
+  },
+  {
+    "id": "rear-camera",
+    "name": "Rear camera",
+    "system": "Exterior lighting and mirrors",
+    "min_year": 2005,
+    "priority": 75,
+    "prices": {
+      "MN": "BACKUP CAMERA",
+      "Pull-A-Part Memphis": "BACKUP CAMERA"
+    }
+  },
+  {
+    "id": "parking-sensor",
+    "name": "Parking sensor",
+    "system": "Exterior lighting and mirrors",
+    "min_year": 2000,
+    "priority": 40
+  },
+  {
+    "id": "surround-view-camera-module",
+    "name": "Surround-view camera module",
+    "system": "Exterior lighting and mirrors",
+    "min_year": 2005,
+    "priority": 75
+  },
+  {
+    "id": "overhead-console",
+    "name": "Overhead console",
+    "system": "Interior and cabin",
+    "exclusive": "overhead",
+    "prices": {
+      "MN": "CONSOLE (ANY)",
+      "Pickers Texarkana": "CONSOLE (ANY)"
+    }
+  },
+  {
+    "id": "center-console",
+    "name": "Center console",
+    "system": "Interior and cabin",
+    "exclusive": "center-console",
+    "prices": {
+      "MN": "CONSOLE (ANY)",
+      "Pickers Texarkana": "CONSOLE (ANY)"
+    }
+  },
+  {
+    "id": "center-console-lid",
+    "name": "Center console lid",
+    "system": "Interior and cabin",
+    "exclusive": "center-console",
+    "prices": {
+      "MN": "CONSOLE LID",
+      "Pickers Texarkana": "CONSOLE LID",
+      "Pull-A-Part Memphis": "CONSOLE LID"
+    }
+  },
+  {
+    "id": "center-console-cup-holder-insert",
+    "name": "Center console cup holder insert",
+    "system": "Interior and cabin",
+    "exclusive": "center-console",
+    "prices": {
+      "MN": "CUP HOLDER"
+    }
+  },
+  {
+    "id": "dash-mounted-cup-holder",
+    "name": "Dash-mounted cup holder",
+    "system": "Interior and cabin",
+    "prices": {
+      "MN": "CUP HOLDER",
+      "Pull-A-Part Memphis": "CUP HOLDER"
+    },
+    "exclusive": "dash-cup"
+  },
+  {
+    "id": "dash-bezel",
+    "name": "Dash bezel",
+    "system": "Interior and cabin",
+    "prices": {
+      "MN": "BEZEL"
+    }
+  },
+  {
+    "id": "instrument-cluster-hood",
+    "name": "Instrument cluster hood",
+    "system": "Interior and cabin"
+  },
+  {
+    "id": "glove-box-door",
+    "name": "Glove box door",
+    "system": "Interior and cabin",
+    "prices": {
+      "MN": "GLOVE BOX DOOR",
+      "Pull-A-Part Memphis": "GLOVE BOX DOOR"
+    }
+  },
+  {
+    "id": "dash-air-vent",
+    "name": "Dash air vent",
+    "system": "Interior and cabin",
+    "prices": {
+      "MN": "VENT (INTERIOR)",
+      "Pull-A-Part Memphis": "VENT (INTERIOR)"
+    }
+  },
+  {
+    "id": "interior-door-pull-handle",
+    "name": "Interior door pull handle",
+    "system": "Interior and cabin",
+    "prices": {
+      "MN": "DOOR HANDLE-INTERIOR"
+    }
+  },
+  {
+    "id": "driver-front-door-panel",
+    "name": "Driver front door panel",
+    "system": "Interior and cabin",
+    "prices": {
+      "MN": "DOOR TRIM PANEL"
+    }
+  },
+  {
+    "id": "passenger-front-door-panel",
+    "name": "Passenger front door panel",
+    "system": "Interior and cabin",
+    "prices": {
+      "MN": "DOOR TRIM PANEL"
+    }
+  },
+  {
+    "id": "rear-door-panel",
+    "name": "Rear door panel",
+    "system": "Interior and cabin",
+    "requires": "rear-doors",
+    "prices": {
+      "MN": "DOOR TRIM PANEL"
+    }
+  },
+  {
+    "id": "cargo-shade",
+    "name": "Cargo shade",
+    "system": "Interior and cabin",
+    "requires": "enclosed-cargo",
+    "prices": {
+      "MN": "CARGO COVER"
+    },
+    "exclusive": "cargo-cover"
+  },
+  {
+    "id": "cargo-floor-panel",
+    "name": "Cargo floor panel",
+    "system": "Interior and cabin",
+    "requires": "enclosed-cargo"
+  },
+  {
+    "id": "removable-rear-cargo-tray",
+    "name": "Removable rear cargo tray",
+    "system": "Interior and cabin",
+    "requires": "enclosed-cargo"
+  },
+  {
+    "id": "left-sun-visor",
+    "name": "Left sun visor",
+    "system": "Interior and cabin",
+    "prices": {
+      "MN": "SUN VISOR",
+      "Pull-A-Part Memphis": "SUN VISOR"
+    }
+  },
+  {
+    "id": "right-sun-visor",
+    "name": "Right sun visor",
+    "system": "Interior and cabin",
+    "prices": {
+      "MN": "SUN VISOR",
+      "Pull-A-Part Memphis": "SUN VISOR"
+    }
+  },
+  {
+    "id": "dome-lamp-assembly",
+    "name": "Dome lamp assembly",
+    "system": "Interior and cabin",
+    "prices": {
+      "MN": "DOME LIGHT"
+    }
+  },
+  {
+    "id": "a-pillar-finish-trim",
+    "name": "A-pillar finish trim",
+    "system": "Interior and cabin"
+  },
+  {
+    "id": "door-scuff-plate",
+    "name": "Door scuff plate",
+    "system": "Interior and cabin"
+  },
+  {
+    "id": "dashboard-ashtray",
+    "name": "Dashboard ashtray",
+    "system": "Interior and cabin",
+    "prices": {
+      "MN": "ASH TRAY",
+      "Pull-A-Part Memphis": "ASH TRAY"
+    }
+  },
+  {
+    "id": "driver-master-window-switch",
+    "name": "Driver master window switch",
+    "system": "Interior and cabin",
+    "prices": {
+      "MN": "SWITCH-MULTI",
+      "Pull-A-Part Memphis": "SWITCH, POWER WINDOW (MULTIPLE) ONLY"
+    }
+  },
+  {
+    "id": "headlight-switch",
+    "name": "Headlight switch",
+    "system": "Interior and cabin"
+  },
+  {
+    "id": "hazard-switch",
+    "name": "Hazard switch",
+    "system": "Interior and cabin"
+  },
+  {
+    "id": "wiper-stalk-switch",
+    "name": "Wiper stalk switch",
+    "system": "Interior and cabin"
+  },
+  {
+    "id": "turn-signal-stalk",
+    "name": "Turn signal stalk",
+    "system": "Interior and cabin",
+    "prices": {
+      "MN": "SWITCH TURN SIGNAL"
+    }
+  },
+  {
+    "id": "power-seat-adjustment-switch",
+    "name": "Power seat adjustment switch",
+    "system": "Interior and cabin",
+    "min_year": 1980
+  },
+  {
+    "id": "seat-heater-switch",
+    "name": "Seat heater switch",
+    "system": "Interior and cabin",
+    "min_year": 1980
+  },
+  {
+    "id": "front-seat-headrest",
+    "name": "Front seat headrest",
+    "system": "Interior and cabin",
+    "prices": {
+      "MN": "HEADREST"
+    }
+  },
+  {
+    "id": "rear-seat-headrest",
+    "name": "Rear seat headrest",
+    "system": "Interior and cabin",
+    "prices": {
+      "MN": "HEADREST"
+    }
+  },
+  {
+    "id": "manual-seat-adjustment-handle",
+    "name": "Manual seat adjustment handle",
+    "system": "Interior and cabin"
+  },
+  {
+    "id": "seat-track-motor",
+    "name": "Seat track motor",
+    "system": "Interior and cabin",
+    "min_year": 1980
+  },
+  {
+    "id": "pedal-adjustment-switch",
+    "name": "Pedal adjustment switch",
+    "system": "Interior and cabin",
+    "min_year": 1990
+  },
+  {
+    "id": "trailer-brake-controller",
+    "name": "Trailer brake controller",
+    "system": "Interior and cabin",
+    "min_year": 1990,
+    "requires": "tow"
+  },
+  {
+    "id": "hvac-control-head",
+    "name": "HVAC control head",
+    "system": "HVAC",
+    "exclusive": "hvac-head",
+    "prices": {
+      "MN": "TEMPERATURE CONTROL"
+    }
+  },
+  {
+    "id": "rear-hvac-controls",
+    "name": "Rear HVAC controls",
+    "system": "HVAC",
+    "min_year": 1990,
+    "requires": "rear-hvac"
+  },
+  {
+    "id": "blower-motor",
+    "name": "Blower motor",
+    "system": "HVAC",
+    "requires": "hvac-blower",
+    "prices": {
+      "MN": "BLOWER MOTOR-HEATER",
+      "Pull-A-Part Memphis": "HEATER/BLOWER MOTOR"
+    }
+  },
+  {
+    "id": "blower-resistor-or-control-module",
+    "name": "Blower resistor or control module",
+    "system": "HVAC",
+    "requires": "hvac-blower"
+  },
+  {
+    "id": "blend-door-actuator",
+    "name": "Blend door actuator",
+    "system": "HVAC",
+    "min_year": 1985,
+    "prices": {
+      "MN": "BLEND DOOR MOTOR/ACTUATOR"
+    }
+  },
+  {
+    "id": "a-c-compressor",
+    "name": "A/C compressor",
+    "system": "HVAC",
+    "prices": {
+      "MN": "A/C COMPRESSOR",
+      "Pickers Texarkana": "A/C COMPRESSOR"
+    }
+  },
+  {
+    "id": "a-c-condenser",
+    "name": "A/C condenser",
+    "system": "HVAC",
+    "prices": {
+      "MN": "A/C CONDENSER",
+      "Pickers Texarkana": "A/C CONDENSER"
+    }
+  },
+  {
+    "id": "a-c-evaporator",
+    "name": "A/C evaporator",
+    "system": "HVAC",
+    "prices": {
+      "MN": "A/C EVAPORATOR",
+      "Pickers Texarkana": "A/C EVAPORATOR"
+    }
+  },
+  {
+    "id": "cabin-temperature-sensor",
+    "name": "Cabin temperature sensor",
+    "system": "HVAC",
+    "min_year": 1985
+  },
+  {
+    "id": "alternator",
+    "name": "Alternator",
+    "system": "Engine and cooling",
+    "requires": "combustion",
+    "prices": {
+      "MN": "ALTERNATOR",
+      "Pickers Texarkana": "ALTERNATOR",
+      "Pull-A-Part Memphis": "ALTERNATOR (NON HYBRID)"
+    },
+    "price_exclude_hybrid": [
+      "Pull-A-Part Memphis"
+    ]
+  },
+  {
+    "id": "starter-motor",
+    "name": "Starter motor",
+    "system": "Engine and cooling",
+    "requires": "combustion",
+    "prices": {
+      "MN": "STARTER",
+      "Pull-A-Part Memphis": "STARTER"
+    }
+  },
+  {
+    "id": "engine-intake-manifold",
+    "name": "Engine intake manifold",
+    "system": "Engine and cooling",
+    "requires": "combustion",
+    "exclusive": "intake",
+    "prices": {
+      "MN": "INTAKE/EXH MANIFOLD",
+      "UAPI Texarkana": "INTAKE MANIFOLD (NO ACCESSORIES)"
+    }
+  },
+  {
+    "id": "throttle-body",
+    "name": "Throttle body",
+    "system": "Engine and cooling",
+    "requires": "combustion",
+    "exclusive": "intake",
+    "prices": {
+      "MN": "THROTTLE BODY"
+    }
+  },
+  {
+    "id": "mass-airflow-sensor",
+    "name": "Mass airflow sensor",
+    "system": "Engine and cooling",
+    "min_year": 1980,
+    "requires": "combustion",
+    "prices": {
+      "MN": "SENSOR-MASS AIRFLOW"
+    }
+  },
+  {
+    "id": "map-sensor",
+    "name": "MAP sensor",
+    "system": "Engine and cooling",
+    "min_year": 1980,
+    "requires": "combustion",
+    "prices": {
+      "Pull-A-Part Memphis": "MAP SENSOR"
+    }
+  },
+  {
+    "id": "ignition-coil",
+    "name": "Ignition coil",
+    "system": "Engine and cooling",
+    "requires": "gas",
+    "prices": {
+      "MN": "COIL-PLUG OR SINGLE STYLE"
+    }
+  },
+  {
+    "id": "ignition-coil-pack",
+    "name": "Ignition coil pack",
+    "system": "Engine and cooling",
+    "requires": "gas",
+    "prices": {
+      "MN": "COIL PACK W/IGNITION MODULE"
+    }
+  },
+  {
+    "id": "distributor",
+    "name": "Distributor",
+    "system": "Engine and cooling",
+    "requires": "older-gas",
+    "prices": {
+      "MN": "DISTRIBUTOR",
+      "Pull-A-Part Memphis": "DISTRIBUTOR"
+    }
+  },
+  {
+    "id": "idle-air-control-valve",
+    "name": "Idle air control valve",
+    "system": "Engine and cooling",
+    "requires": "older-gas"
+  },
+  {
+    "id": "fuel-injector",
+    "name": "Fuel injector",
+    "system": "Engine and cooling",
+    "requires": "combustion",
+    "exclusive": "fuel-rail",
+    "prices": {
+      "MN": "FUEL INJECTOR (EACH)",
+      "Pull-A-Part Memphis": "FUEL INJECTOR (EACH)"
+    }
+  },
+  {
+    "id": "fuel-rail",
+    "name": "Fuel rail",
+    "system": "Engine and cooling",
+    "requires": "combustion",
+    "exclusive": "fuel-rail",
+    "prices": {
+      "MN": "FUEL INJECTION RAIL/REGULATOR"
+    }
+  },
+  {
+    "id": "vacuum-pump",
+    "name": "Vacuum pump",
+    "system": "Engine and cooling",
+    "requires": "combustion",
+    "prices": {
+      "MN": "VACUUM PUMP",
+      "Pull-A-Part Memphis": "VACUUM PUMP"
+    }
+  },
+  {
+    "id": "alternator-bracket",
+    "name": "Alternator bracket",
+    "system": "Engine and cooling",
+    "requires": "combustion"
+  },
+  {
+    "id": "serpentine-tensioner",
+    "name": "Serpentine tensioner",
+    "system": "Engine and cooling",
+    "requires": "combustion",
+    "prices": {
+      "MN": "BELT TENSIONER"
+    }
+  },
+  {
+    "id": "radiator-fan-assembly",
+    "name": "Radiator fan assembly",
+    "system": "Engine and cooling",
+    "requires": "combustion",
+    "exclusive": "fan"
+  },
+  {
+    "id": "radiator-fan-motor",
+    "name": "Radiator fan motor",
+    "system": "Engine and cooling",
+    "requires": "combustion",
+    "exclusive": "fan"
+  },
+  {
+    "id": "fan-shroud",
+    "name": "Fan shroud",
+    "system": "Engine and cooling",
+    "requires": "combustion",
+    "exclusive": "fan",
+    "prices": {
+      "MN": "FAN SHROUD",
+      "Pull-A-Part Memphis": "RADIATOR FAN SHROUD"
+    }
+  },
+  {
+    "id": "radiator-overflow-tank",
+    "name": "Radiator overflow tank",
+    "system": "Engine and cooling",
+    "requires": "combustion",
+    "prices": {
+      "MN": "RADIATOR OVERFLOW RESERVOIR",
+      "Pull-A-Part Memphis": "RADIATOR OVERFLOW BOTTLE"
+    }
+  },
+  {
+    "id": "coolant-expansion-tank",
+    "name": "Coolant expansion tank",
+    "system": "Engine and cooling",
+    "requires": "combustion"
+  },
+  {
+    "id": "intercooler",
+    "name": "Intercooler",
+    "system": "Engine and cooling",
+    "requires": "turbo",
+    "prices": {
+      "MN": "TURBO INTER COOLER"
+    }
+  },
+  {
+    "id": "turbocharger",
+    "name": "Turbocharger",
+    "system": "Engine and cooling",
+    "requires": "turbo",
+    "priority": 75,
+    "prices": {
+      "MN": "TURBO CHARGER",
+      "Pull-A-Part Memphis": "TURBOCHARGER"
+    }
+  },
+  {
+    "id": "supercharger",
+    "name": "Supercharger",
+    "system": "Engine and cooling",
+    "requires": "supercharged",
+    "prices": {
+      "MN": "SUPERCHARGER"
+    },
+    "priority": 75
+  },
+  {
+    "id": "oil-cooler",
+    "name": "Oil cooler",
+    "system": "Engine and cooling",
+    "requires": "combustion",
+    "prices": {
+      "MN": "COOLERS EXCEPT RAD AND AC COND",
+      "Pull-A-Part Memphis": "OIL COOLER"
+    }
+  },
+  {
+    "id": "transmission-shifter",
+    "name": "Transmission shifter",
+    "system": "Powertrain and steering",
+    "requires": "automatic"
+  },
+  {
+    "id": "manual-shifter-assembly",
+    "name": "Manual shifter assembly",
+    "system": "Powertrain and steering",
+    "requires": "manual"
+  },
+  {
+    "id": "transmission-selector-cable",
+    "name": "Transmission selector cable",
+    "system": "Powertrain and steering",
+    "requires": "automatic"
+  },
+  {
+    "id": "transfer-case-actuator",
+    "name": "Transfer case actuator",
+    "system": "Powertrain and steering",
+    "requires": "four-wheel-drive",
+    "prices": {
+      "MN": "TRANSFER CASE SHIFT MOTOR"
+    }
+  },
+  {
+    "id": "front-axle-actuator",
+    "name": "Front axle actuator",
+    "system": "Powertrain and steering",
+    "requires": "four-wheel-drive"
+  },
+  {
+    "id": "rear-differential-cover",
+    "name": "Rear differential cover",
+    "system": "Powertrain and steering",
+    "requires": "driven-rear",
+    "prices": {
+      "Pull-A-Part Memphis": "REAR END COVER"
+    }
+  },
+  {
+    "id": "power-steering-pump",
+    "name": "Power steering pump",
+    "system": "Powertrain and steering",
+    "requires": "hydraulic-steering",
+    "prices": {
+      "MN": "POWER STEERING PUMP",
+      "Pull-A-Part Memphis": "POWER STEERING PUMP (NON-ELECTRIC)"
+    }
+  },
+  {
+    "id": "power-steering-reservoir",
+    "name": "Power steering reservoir",
+    "system": "Powertrain and steering",
+    "requires": "hydraulic-steering"
+  },
+  {
+    "id": "steering-shaft-coupler",
+    "name": "Steering shaft coupler",
+    "system": "Powertrain and steering",
+    "prices": {
+      "MN": "INTERMEDIATE SHAFT",
+      "Pull-A-Part Memphis": "STEERING COUPLER"
+    }
+  },
+  {
+    "id": "wheel-speed-sensor",
+    "name": "Wheel speed sensor",
+    "system": "Powertrain and steering",
+    "min_year": 1990,
+    "requires": "abs"
+  },
+  {
+    "id": "wheel-hub-assembly",
+    "name": "Wheel hub assembly",
+    "system": "Powertrain and steering",
+    "prices": {
+      "MN": "HUB/BEARING"
+    }
+  },
+  {
+    "id": "oem-alloy-wheel",
+    "name": "OEM alloy wheel",
+    "system": "Powertrain and steering",
+    "requires": "alloy"
+  },
+  {
+    "id": "oem-wheel-center-cap",
+    "name": "OEM wheel center cap",
+    "system": "Powertrain and steering",
+    "requires": "alloy",
+    "prices": {
+      "MN": "WHEEL CENTER CAP"
+    }
+  },
+  {
+    "id": "spare-tire-carrier",
+    "name": "Spare tire carrier",
+    "system": "Powertrain and steering",
+    "prices": {
+      "MN": "SPARE TIRE CARRIER"
+    }
+  },
+  {
+    "id": "hood",
+    "name": "Hood",
+    "system": "Body and closures",
+    "prices": {
+      "Pull-A-Part Memphis": "HOOD"
+    }
+  },
+  {
+    "id": "hood-latch",
+    "name": "Hood latch",
+    "system": "Body and closures",
+    "requires": "hood-latch",
+    "prices": {
+      "Pull-A-Part Memphis": "HOOD LATCH ASSEMBLY"
+    }
+  },
+  {
+    "id": "hood-hinge",
+    "name": "Hood hinge",
+    "system": "Body and closures"
+  },
+  {
+    "id": "left-front-fender",
+    "name": "Left front fender",
+    "system": "Body and closures",
+    "prices": {
+      "Pull-A-Part Memphis": "FENDER"
+    }
+  },
+  {
+    "id": "right-front-fender",
+    "name": "Right front fender",
+    "system": "Body and closures",
+    "prices": {
+      "Pull-A-Part Memphis": "FENDER"
+    }
+  },
+  {
+    "id": "front-grille",
+    "name": "Front grille",
+    "system": "Body and closures",
+    "prices": {
+      "MN": "GRILLE",
+      "Pull-A-Part Memphis": "GRILLE PLASTIC (BARE) - ANY"
+    }
+  },
+  {
+    "id": "fuel-door",
+    "name": "Fuel door",
+    "system": "Body and closures",
+    "requires": "combustion",
+    "prices": {
+      "MN": "GAS DOOR"
+    }
+  },
+  {
+    "id": "front-bumper-cover",
+    "name": "Front bumper cover",
+    "system": "Body and closures",
+    "prices": {
+      "Pull-A-Part Memphis": "BUMPER COVER"
+    }
+  },
+  {
+    "id": "rear-bumper-cover",
+    "name": "Rear bumper cover",
+    "system": "Body and closures",
+    "prices": {
+      "Pull-A-Part Memphis": "BUMPER COVER"
+    }
+  },
+  {
+    "id": "front-door-shell-left",
+    "name": "Front door shell (left)",
+    "system": "Body and closures",
+    "exclusive": "door-left"
+  },
+  {
+    "id": "front-door-shell-right",
+    "name": "Front door shell (right)",
+    "system": "Body and closures",
+    "exclusive": "door-right"
+  },
+  {
+    "id": "driver-front-window-regulator",
+    "name": "Driver front window regulator",
+    "system": "Body and closures",
+    "exclusive": "door-left",
+    "prices": {
+      "MN": "WINDOW REGULATOR POWER"
+    }
+  },
+  {
+    "id": "passenger-front-window-regulator",
+    "name": "Passenger front window regulator",
+    "system": "Body and closures",
+    "exclusive": "door-right",
+    "prices": {
+      "MN": "WINDOW REGULATOR POWER"
+    }
+  },
+  {
+    "id": "driver-front-window-motor",
+    "name": "Driver front window motor",
+    "system": "Body and closures",
+    "exclusive": "door-left",
+    "prices": {
+      "Pull-A-Part Memphis": "WINDOW MOTOR"
+    }
+  },
+  {
+    "id": "passenger-front-window-motor",
+    "name": "Passenger front window motor",
+    "system": "Body and closures",
+    "exclusive": "door-right",
+    "prices": {
+      "Pull-A-Part Memphis": "WINDOW MOTOR"
+    }
+  },
+  {
+    "id": "driver-front-door-latch",
+    "name": "Driver front door latch",
+    "system": "Body and closures",
+    "exclusive": "door-left"
+  },
+  {
+    "id": "passenger-front-door-latch",
+    "name": "Passenger front door latch",
+    "system": "Body and closures",
+    "exclusive": "door-right"
+  },
+  {
+    "id": "driver-front-door-glass",
+    "name": "Driver front door glass",
+    "system": "Body and closures",
+    "exclusive": "door-left",
+    "prices": {
+      "Pull-A-Part Memphis": "DOOR GLASS (BARE)"
+    }
+  },
+  {
+    "id": "passenger-front-door-glass",
+    "name": "Passenger front door glass",
+    "system": "Body and closures",
+    "exclusive": "door-right",
+    "prices": {
+      "Pull-A-Part Memphis": "DOOR GLASS (BARE)"
+    }
+  },
+  {
+    "id": "rear-door-glass",
+    "name": "Rear door glass",
+    "system": "Body and closures",
+    "requires": "rear-doors"
+  },
+  {
+    "id": "trunk-lid",
+    "name": "Trunk lid",
+    "system": "Body and closures",
+    "requires": "not-pickup",
+    "exclusive": "rear-closure",
+    "prices": {
+      "MN": "TRUNK LID",
+      "Pull-A-Part Memphis": "DECK LID OR TRUNK LID (NO GLASS)"
+    }
+  },
+  {
+    "id": "liftgate-shell",
+    "name": "Liftgate shell",
+    "system": "Body and closures",
+    "requires": "enclosed-cargo",
+    "exclusive": "rear-closure",
+    "prices": {
+      "Pull-A-Part Memphis": "HATCH, REAR - SHELL"
+    }
+  },
+  {
+    "id": "liftgate-motor",
+    "name": "Liftgate motor",
+    "system": "Body and closures",
+    "min_year": 1995,
+    "requires": "enclosed-cargo",
+    "exclusive": "rear-closure",
+    "prices": {
+      "MN": "POWER LIFTGATE MOTOR"
+    }
+  },
+  {
+    "id": "liftgate-latch-actuator",
+    "name": "Liftgate latch actuator",
+    "system": "Body and closures",
+    "requires": "enclosed-cargo",
+    "exclusive": "rear-closure"
+  },
+  {
+    "id": "rear-hatch-wiper-motor",
+    "name": "Rear hatch wiper motor",
+    "system": "Body and closures",
+    "requires": "enclosed-cargo",
+    "exclusive": "rear-closure",
+    "prices": {
+      "MN": "REAR WIPER MOTOR"
+    }
+  },
+  {
+    "id": "tailgate-shell",
+    "name": "Tailgate shell",
+    "system": "Body and closures",
+    "requires": "pickup",
+    "exclusive": "rear-closure",
+    "prices": {
+      "MN": "TAIL GATE-TRUCK",
+      "Pull-A-Part Memphis": "TRUCK GATE FOR BED"
+    }
+  },
+  {
+    "id": "tailgate-handle",
+    "name": "Tailgate handle",
+    "system": "Body and closures",
+    "requires": "pickup",
+    "exclusive": "rear-closure"
+  },
+  {
+    "id": "tailgate-hinge",
+    "name": "Tailgate hinge",
+    "system": "Body and closures",
+    "requires": "pickup",
+    "exclusive": "rear-closure"
+  },
+  {
+    "id": "bed-tie-down-cleat",
+    "name": "Bed tie-down cleat",
+    "system": "Body and closures",
+    "requires": "pickup"
+  },
+  {
+    "id": "bed-rail-cap",
+    "name": "Bed rail cap",
+    "system": "Body and closures",
+    "requires": "pickup"
+  },
+  {
+    "id": "tonneau-cover",
+    "name": "Tonneau cover",
+    "system": "Body and closures",
+    "requires": "pickup",
+    "prices": {
+      "MN": "TONNEAU COVER"
+    }
+  },
+  {
+    "id": "roof-rack-crossbar",
+    "name": "Roof rack crossbar",
+    "system": "Body and closures",
+    "min_year": 1980,
+    "prices": {
+      "MN": "LUGGAGE RACH CROSS BAR"
+    }
+  },
+  {
+    "id": "sunroof-switch",
+    "name": "Sunroof switch",
+    "system": "Body and closures",
+    "min_year": 1980
+  },
+  {
+    "id": "sunroof-motor",
+    "name": "Sunroof motor",
+    "system": "Body and closures",
+    "min_year": 1980
+  },
+  {
+    "id": "front-wiper-motor",
+    "name": "Front wiper motor",
+    "system": "Body and closures",
+    "prices": {
+      "Pull-A-Part Memphis": "WINDSHIELD WIPER MOTOR"
+    }
+  },
+  {
+    "id": "wiper-linkage-assembly",
+    "name": "Wiper linkage assembly",
+    "system": "Body and closures",
+    "prices": {
+      "Pull-A-Part Memphis": "WINDSHIELD WIPER LINKAGE ASSY"
+    }
+  },
+  {
+    "id": "washer-reservoir",
+    "name": "Washer reservoir",
+    "system": "Body and closures",
+    "prices": {
+      "MN": "WASHER BOTTLE/RESERVOIR",
+      "Pull-A-Part Memphis": "WINDSHIELD WASHER BOTTLE W/O MOTOR"
+    }
+  },
+  {
+    "id": "washer-fluid-pump",
+    "name": "Washer fluid pump",
+    "system": "Body and closures",
+    "prices": {
+      "MN": "WASHER PUMP"
+    }
+  },
+  {
+    "id": "horn",
+    "name": "Horn",
+    "system": "Body and closures",
+    "prices": {
+      "MN": "HORN",
+      "Pull-A-Part Memphis": "HORN"
+    }
+  },
+  {
+    "id": "hybrid-battery-cooling-blower-standalone-low-voltage",
+    "name": "Hybrid battery cooling blower (standalone low-voltage)",
+    "system": "Electrified and specialty",
+    "min_year": 1997,
+    "requires": "hybrid",
+    "priority": 75
+  },
+  {
+    "id": "hybrid-cooling-duct-external-plastic",
+    "name": "Hybrid cooling duct (external plastic)",
+    "system": "Electrified and specialty",
+    "min_year": 1997,
+    "requires": "hybrid",
+    "priority": 75
+  },
+  {
+    "id": "hybrid-gauge-display-low-voltage",
+    "name": "Hybrid gauge display (low-voltage)",
+    "system": "Electrified and specialty",
+    "min_year": 1997,
+    "requires": "hybrid-display",
+    "exclusive": "cluster",
+    "priority": 75
+  },
+  {
+    "id": "hybrid-shift-selector-trim",
+    "name": "Hybrid shift selector trim",
+    "system": "Electrified and specialty",
+    "min_year": 1997,
+    "requires": "hybrid",
+    "priority": 75
+  },
+  {
+    "id": "ev-charge-port-door-body-panel-only",
+    "name": "EV charge-port door (body panel only)",
+    "system": "Electrified and specialty",
+    "min_year": 2008,
+    "requires": "plug-in",
+    "exclusive": "charge-door"
+  },
+  {
+    "id": "convertible-top-switch",
+    "name": "Convertible top switch",
+    "system": "Electrified and specialty",
+    "min_year": 1980,
+    "requires": "convertible"
+  },
+  {
+    "id": "convertible-roof-latch",
+    "name": "Convertible roof latch",
+    "system": "Electrified and specialty",
+    "requires": "convertible"
+  }
+]

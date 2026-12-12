@@ -1,0 +1,24 @@
+# Vehicle-first Parts Flipper
+
+This branch changes **Daily trip** to a paginated car list. Each card shows the yard, row, number of unchecked targets and headline gross. Open any car for sold-backed, inspect-first, quote-only and unpriced parts. The timed route remains collapsed and uses the original route settings. The browser requests a single car’s parts when you open it. No paid lookup or scheduled job was added.
+
+## Evidence and editing
+
+- Add or refine part types and exact posted price category aliases in `master_parts.json`. A vehicle candidate is a pull to look for, not proof the part is installed. Known vPIC contradictions narrow the list. No VIN is invented; a published stock/listing ID is preferred, otherwise existing yard-row fingerprint compatibility is retained. A cross-yard VIN with no decisive evidence is shown once as disputed, outside ranked cards.
+- Local prices preserve category, base, core, verification date and source. Unknown prices show “Quote needed.” UAPI’s listed price includes tax. Exclude newly prohibited yard items with a `vehicle_part_exclusions` map of yard names to master part IDs or existing rule IDs in the private local state; do not insert restricted categories in the master.
+- Exact OEM number or existing reviewed interchange/rule is the sold grouping key. No broad category search sale is copied to every trim or donor. For a new exact match, the existing `sweep_market.json` discovery schema allows exact OEM number, model/year fitment, first-hand fitment source, location notes and real sold observations without a legacy rule ID. For automatic market calculations, mark new catalog fit as inspect first until an installation-appropriate fitment rule is reviewed.
+- Headline gross is the sum of positive, current-inventory, repeat-sale, fit-qualified net-of-yard-price differences. Safest reviewed match where donor model/year gives plausible fit, not installed proof. Exclusive positions contribute at most once; inspection-only totals are separate. Prices are before additional fees, shipping or travel. Window defaults to 60 days in Daily trip and can be set through Settings up to 90; the timed route’s window remains independent.
+- Donor statuses are private to each existing profile and continue to use yard + VIN/listing ref + part. Car gone hides the whole donor; part gone/found hides that candidate; undo restores it. Genuine alternate variants may remain available when a different variant is marked gone.
+
+## Run locally / research
+
+Use a scratch `FLIPPER_DATA_DIR`, never the production data directory, for a replay. The browser does not trigger comp refresh or VIN batch lookups. The legacy background refresh still reads the authorized existing feed; its schedule is unchanged.
+
+1. Capture yard snapshots with `python replay_vehicle_first.py inventory.json --capture` (new filename; no production calls are needed). The replay accepts JSON mapping each yard to `{"rows": [...], "raw": n, "at": "..."}`.
+2. Run `python vehicle_profiles.py inventory.json "$FLIPPER_DATA_DIR/vehicle_profiles.json"` to cache official vPIC identities, 50 VINs per request; partial/error rows do not assert fit. Successful identity rows are cached for 30 days. No-VIN vehicles remain eligible for inspect-first research.
+3. Run `python vehicle_research.py queue --snapshot inventory.json` to rank exact checks by donor count times observed/upside priority, and get separate SKU-identification leads. Exact checks only are eligible for reservation. This tool does not scrape or query eBay.
+4. Before a permitted vendor query, reserve it with `python vehicle_research.py reserve "oem:SKU"`; record reviewed eBay observations with `python vehicle_research.py record "oem:SKU" observed-sales.json`. The JSON is a list of `sold_date`, positive item-only `price`, `status`, `url` and optional `notes`. An empty array records no usable evidence. A failed/reserved call still consumes budget. The default is 90 attempts/calendar month, maximum 100; exact families cool down 30 days (60 after three unchanged observations). The budget is a local guard, not a committed vendor quota. Staged unverified leads never carry an estimated sale price.
+5. Run `python replay_vehicle_first.py inventory.json --state <snapshot-state.json> --as-of <ISO timestamp>` for the side-by-side comparison. The replay does not contact the network.
+6. Run `python -m unittest discover -q`. Existing production credentials, Render, deployments and automation are not needed for testing.
+
+Known limitation: the checks cannot reliably distinguish no-VIN/no-stock listings representing two identical cars when the source gives identical row/model/year/color/arrival. The app keeps the existing conservative conflict behavior. Use dealer/factory catalog or labeled donor evidence to establish options; the vehicle feed does not inventory parts.

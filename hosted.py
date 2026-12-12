@@ -111,6 +111,15 @@ class Hosted(app.Handler):
   if not self.authenticated():
    if path.startswith('/api/'): return self.send({'error':'Sign in required'},code=401)
    return self.redirect('/login')
+  if path=='/api/vehicle-parts':
+   query=parse_qs(urlparse(self.path).query)
+   with AUTH_LOCK:
+    user=self.user()
+    if user is None: return self.send({'error':'Sign in required'},code=401)
+    state=merged_state(user)
+   try: return self.send(app.vehicle_detail(state,query.get('yard',[''])[0],query.get('id',[''])[0]))
+   except ValueError as e: return self.send({'error':str(e)},code=400)
+   except LookupError as e: return self.send({'error':str(e)},code=404)
   if path=='/api/donor':
    query=parse_qs(urlparse(self.path).query)
    vin=query.get('vin',[''])[0].strip().upper()
@@ -137,7 +146,6 @@ class Hosted(app.Handler):
    if path=='/account': return self.send(account_html(user),'text/html; charset=utf-8')
    if path=='/api/sweep': return self.send(app.sweep_view(merged_state(user)))
    if path in ('/api/state','/api/export'):
-    if path=='/api/state': app.request_comp_refresh()
     data=app.view(merged_state(user)); data['account']={'username':USERNAME if user==OWNER else ACCOUNTS[user]['name'],'owner':user==OWNER}
     return self.send(data,filename='flipper-snapshot.json' if path=='/api/export' else None)
   return super().do_GET()
