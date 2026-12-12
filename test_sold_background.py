@@ -16,6 +16,7 @@ class BackgroundCompTest(unittest.TestCase):
         def local_fetch(url,**kw):
             observed.append(url)
             if url==app.DAILY_COMP_FEED:return raw
+            if url==app.MARKET_FEED:return 'part_number,make,model,year,part_type,sold_date,price,status,url\n'
             if url==app.SWEEP_FEED:
                 return '{"version":1,"checked":"'+app.now().date().isoformat()+'","discoveries":[]}'
             raise AssertionError(url)
