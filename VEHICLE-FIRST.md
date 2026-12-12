@@ -29,3 +29,9 @@ Known limitation: the checks cannot reliably distinguish no-VIN/no-stock listing
 - Run `python review_yard_values.py "$FLIPPER_DATA_DIR/state.json" --as-of <ISO timestamp>` to measure average part rows/cars with values on the same capture. Run the same review helper against the prior branch revision with `--before` for the before comparison.
 - `python benchmark_vehicle_first.py --repo .` benchmarks the local HTTP dashboard route from a pinned child process using a 50% duty cycle and 512 MiB address-space cap. Treat these as local server times, not production latency or client-side rendering measures.
 - The existing 8 a.m. Central research task publishes to `sold-data`. `hosted.py:initial_refresh_then_scheduler` starts `app.scheduler`, which checks when the existing feed is due independently of any request. `app.refresh_comps` imports the CSV and runs `refresh_sweep` for its companion JSON. The scan interval defaults to six hours; an 8 a.m. publisher success does not guarantee simultaneous import.
+
+## Phone research
+- Research is scoped to the selected trip region. Exact variants with no sales in the configured window come first, ranked by highest usable prior sale. A variant without an OEM number still needs label verification before entering an exact comp. Generation/part leads come next, ranked by donor count. These show research groupings, not interchange.
+- An exact family with exactly one usable sale within 90 days and at least $100 gross against posted yard cost gets a separate “1 sale” callout. It does not affect verified or repeat-sale totals.
+- For manual entries paste a US listing URL, item number, or official share URL. If the share URL does not resolve to a US listing, use its item number. Opening Research never queries eBay.
+- The daily GitHub file's successful import time is tracked separately from custom feeds and failed attempts. No schedule or access limit changed.

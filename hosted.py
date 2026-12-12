@@ -111,6 +111,12 @@ class Hosted(app.Handler):
   if not self.authenticated():
    if path.startswith('/api/'): return self.send({'error':'Sign in required'},code=401)
    return self.redirect('/login')
+  if path=='/api/vehicle-research':
+   with AUTH_LOCK:
+    user=self.user()
+    if user is None: return self.send({'error':'Sign in required'},code=401)
+    state=merged_state(user)
+   return self.serve_vehicle_research(state)
   if path=='/api/vehicle-parts':
    query=parse_qs(urlparse(self.path).query)
    with AUTH_LOCK:
@@ -178,6 +184,7 @@ class Hosted(app.Handler):
     SESSIONS.pop(self.token(),None); SESSIONS[token]=(user,time.time()+TTL)
    return self.redirect('/',self.cookie(token,TTL))
   if not self.authenticated(): return self.send({'error':'Sign in required'},code=401)
+  if path=='/api/vehicle-sales': return self.vehicle_sales_post()
   if path=='/logout':
    with AUTH_LOCK: SESSIONS.pop(self.token(),None)
    return self.redirect('/login',self.cookie('',0))
@@ -189,6 +196,33 @@ class Hosted(app.Handler):
    if user==OWNER: return super().do_POST()
    if path=='/api/refresh': return self.send({'error':'The owner controls the shared scanner.'},code=403)
    return self.friend_post(user,path)
+ def vehicle_sales_post(self):
+  try:
+   if not self.headers.get('Content-Type','').startswith('application/json'): raise ValueError('JSON required')
+   n=int(self.headers.get('Content-Length','0'))
+   if not 0<n<=16384: raise ValueError('Invalid body size')
+   payload=json.loads(self.rfile.read(n))
+   with AUTH_LOCK:
+    user=self.user()
+    if user is None: return self.send({'error':'Sign in required'},code=401)
+    state=merged_state(user)
+   # The optional eBay share redirect is bounded and never runs under AUTH_LOCK.
+   payload=app.phone_sales.prepare_shares(state,payload,app)
+   with AUTH_LOCK:
+    if self.user()!=user: return self.send({'error':'Sign in required'},code=401)
+    if user==OWNER:
+     count=app.store_owner_phone_sales(payload)
+    else:
+     old=ACCOUNTS[user]['profile']; profile=copy.deepcopy(old)
+     count=app.phone_sales.save(profile,merged_state(user),payload,app)
+     ACCOUNTS[user]['profile']=profile
+     try: save_accounts()
+     except OSError:
+      ACCOUNTS[user]['profile']=old
+      raise
+   return self.send({'ok':True,'count':count})
+  except (ValueError,TypeError,KeyError,AttributeError) as e: return self.send({'error':str(e)},code=400)
+  except OSError: return self.send({'error':'Sold prices could not be saved. Try again.'},code=503)
  def region_post(self,user):
   try:
    if not self.headers.get('Content-Type','').startswith('application/json'): raise ValueError('JSON required')
@@ -234,8 +268,6 @@ class Hosted(app.Handler):
    if path=='/api/settings':
     if GLOBAL_KEYS.intersection(p): return self.send({'error':'Shared scanner settings are owner-only'},code=403)
     profile['settings']=app.validated_settings(p,profile['settings'])
-   elif path=='/api/vehicle-sales':
-    app.phone_sales.save(profile,merged_state(user),p,app)
    elif path=='/api/yard-check':
     app.record_yard_check(profile,merged_state(user),p)
    elif path=='/api/pick':

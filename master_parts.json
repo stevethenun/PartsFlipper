@@ -101,7 +101,7 @@
     "name": "Transfer case control module",
     "system": "Control modules",
     "min_year": 1995,
-    "requires": "four-wheel-drive",
+    "requires": "part-time-four-wheel-drive",
     "priority": 40,
     "value_rank": 85
   },
@@ -605,7 +605,7 @@
     "id": "instrument-cluster-hood",
     "name": "Instrument cluster hood",
     "system": "Interior and cabin",
-    "value_rank": 85
+    "value_rank": 35
   },
   {
     "id": "glove-box-door",
@@ -1202,7 +1202,7 @@
     "id": "transfer-case-actuator",
     "name": "Transfer case actuator",
     "system": "Powertrain and steering",
-    "requires": "four-wheel-drive",
+    "requires": "part-time-four-wheel-drive",
     "prices": {
       "MN": "TRANSFER CASE SHIFT MOTOR"
     },
@@ -1212,7 +1212,7 @@
     "id": "front-axle-actuator",
     "name": "Front axle actuator",
     "system": "Powertrain and steering",
-    "requires": "four-wheel-drive",
+    "requires": "part-time-four-wheel-drive",
     "value_rank": 55
   },
   {

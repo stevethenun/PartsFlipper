@@ -213,6 +213,7 @@ class Pipeline:
         self.discoveries=[r for r in state.get('sweep_market',{}).get('discoveries',[]) if r.get('fitment_url') and not POLICY_EXCLUDE.search(r['part'])]
         self.market=market_rows(state,self.rules)
         self.evidence=evidence_index(self.market,self.day,self.window,s.get('confirmed_only',False))
+        self.evidence90=self.evidence if self.window==90 else evidence_index(self.market,self.day,90,s.get('confirmed_only',False))
         self.historical_max={}
         for k,rows in self.market.items():
             usable=[c['price'] for c in premium.usable_comps(rows) if isinstance(c.get('price'),(int,float)) and 0<c['price']<=100000 and c.get('sold_date','')<=self.day.isoformat()]
@@ -309,8 +310,8 @@ class Pipeline:
         y=v['yard']; k=scope+':'+p['id']
         # Manually priced OEM identifiers become explicit inspect variants on this
         # generation. A generation match alone can't promote them to verified.
-        aliases=[o for o in self.phone_links.get(k,[]) if o in self.evidence]
-        best=max(aliases,key=lambda x:self.evidence[x]['median'],default=k)
+        aliases=[o for o in self.phone_links.get(k,[]) if o in self.evidence90]
+        best=max(aliases,key=lambda x:(x in self.evidence,self.evidence90[x]['median']),default=k)
         pn=[best.split(':',1)[1]] if best.startswith('oem:') else []
         name=p['name']
         cost=self.cost(y,p.get('prices',{}))
@@ -323,7 +324,7 @@ class Pipeline:
     def make(self,v,pid,name,system,slot,k,cost,fit,known,query,scope,priority,detail,**extra):
         ident=v['yard']+'|'+key(v)+'|'+pid
         inspected=self.phone_fit.get(ident)
-        if inspected and inspected in self.evidence:
+        if inspected and inspected in self.evidence90:
             k=inspected
             known=True
             fit='OEM label verified on this donor by signed-in user'
@@ -333,6 +334,14 @@ class Pipeline:
         yard_cost=round(cost['base']+cost['core'],2) if cost else None
         gross=round(market['median']-yard_cost,2) if market and cost else None
         ballpark_gross=round(ballpark['median']-yard_cost,2) if ballpark and cost else None
+        history=self.evidence90.get(k)
+        single_sale=None
+        if history and history['count']==1 and cost and not cost.get('reference'):
+            sale=history['sales'][0]
+            difference=round(sale['price']-yard_cost,2)
+            if difference>=100:
+                single_sale={'part':name,'gross':difference,'price':sale['price'],
+                             'sold_date':sale['sold_date'],'url':sale['url']}
         enough=bool(market and market['count']>=2)
         tier=('priced' if known and enough and cost and not cost.get('reference') else
               'quote' if market and (not cost or cost.get('reference')) else 'inspect' if market else 'research')
@@ -342,7 +351,7 @@ class Pipeline:
                                'same generation' if re.search(r':\d{4}-\d{4}:',scope) else 'same model year'),
              'price':yard_cost,'median':market['median'] if market else None,'count':market['count'] if market else 0,
              'gross':gross,'tier':tier,'fit':fit,'priority':priority,'query':query,
-             'low_value':priority<35,'ballpark_median':ballpark['median'] if ballpark else None,
+             'low_value':priority<55 and market is None and ballpark is None and single_sale is None,'single_sale':single_sale,'ballpark_median':ballpark['median'] if ballpark else None,
              'ballpark_gross':ballpark_gross,'ballpark_count':ballpark['count'] if ballpark else 0,
              'checked':pid in alias_checks or any(o in alias_checks for o in extra.get('aliases',[]))}
         if detail:
@@ -351,8 +360,8 @@ class Pipeline:
                        recent_sale=self.app.with_sale_photo(market['sales'][0]) if market else None)
         return out
 
-    def compact(self,v,detail=False,analyze=False):
-        d=self.describe(v); decoded,_,_,scope,_,_,_,catalog=d
+    def compact(self,v,detail=False,analyze=False,description=None,research=False):
+        d=description or self.describe(v); decoded,_,_,scope,_,_,_,catalog=d
         specs=list(self.specific(decoded,d,detail))
         checks=self.by_prefix.get(v['yard']+'|'+key(v),set())
         # One check-type row per headlamp side and one master switch row.
@@ -383,7 +392,14 @@ class Pipeline:
             for p in catalog:
                 if p.get('exclusive') in winners or 'vf-'+p['id'] in checks or any('vf-'+a in checks for a in p.get('aliases',[])): continue
                 if not (detail or analyze or p['id'] in active): continue
-                generic_rows.append(self.generic(decoded,p,d,detail))
+                if research and p['id'] not in active:
+                    # Missing-sales queue needs only identity/catalog hints, not full profit rows.
+                    scope_key=scope+':'+p['id']
+                    generic_rows.append({'id':v['yard']+'|'+key(v)+'|vf-'+p['id'],'rule_id':'vf-'+p['id'],
+                       'scope_key':scope_key,'family_key':scope_key,'part':p['name'],
+                       'price':None,'priority':p.get('value_rank',40),'ballpark_count':0})
+                else:
+                    generic_rows.append(self.generic(decoded,p,d,detail))
         parts=[p for p in passthrough if not p['checked']]+generic_rows
         return parts,base_count-len(generic_rows)
 
@@ -425,12 +441,14 @@ class Pipeline:
             verified=card['gross'] if current else None
             conditional=card['conditional'] if current else None
             ballpark=card['ballpark'] if current else None
-            headline=next(((x,l) for x,l in ((verified,'Verified gross'),(conditional,'If confirmed'),(ballpark,'Ballpark only')) if x is not None),(None,None))
+            single_sale=max((p['single_sale'] for p in parts if p.get('single_sale')),
+                            key=lambda sale:sale['gross'],default=None) if current else None
+            headline=next(((x,l) for x,l in ((verified,'Verified gross'),(conditional,'If confirmed'),(ballpark,'Ballpark only'),(single_sale['gross'] if single_sale else None,'1 sale · check fit')) if x is not None),(None,None))
             group['cards_with_money']+=headline[0] is not None
             group['cards_verified']+=verified is not None
             group['cars'].append({'id':key(v),'vin':v.get('vin',''),'stock_id':v.get('stock_id',''),
                  'vehicle':label(v),'row':v.get('row',''),'parts':count,'tiers':dict(by_tier),
-                 'gross':verified,'conditional':conditional,'ballpark':ballpark,'total':headline[0],'total_label':headline[1],
+                 'gross':verified,'conditional':conditional,'ballpark':ballpark,'single_sale':single_sale,'total':headline[0],'total_label':headline[1],
                  'current':current,'has_profile':bool(self.state.get('vehicle_profiles',{}).get(v.get('vin')))})
         for y,g in yards.items():
             if analyze:
@@ -452,6 +470,8 @@ class Pipeline:
 
 def value_rank(part):
     gross,ballpark=part.get('gross'),part.get('ballpark_gross')
+    if gross is None and part.get('single_sale'):
+        gross=part['single_sale']['gross']
     return (gross is None,-(gross if gross is not None else ballpark or 0),
             part.get('median') is None,-(part.get('median') or part.get('ballpark_median') or 0),
             -part.get('priority',0),part['part'])

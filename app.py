@@ -6,6 +6,7 @@ import premium
 import sweep
 import vehicle_first
 import phone_sales
+import research_list
 from html.parser import HTMLParser
 from urllib.request import Request, urlopen
 from urllib.parse import urlencode, urlparse
@@ -452,6 +453,18 @@ def with_sale_photo(comp):
  photo=ebay_photo_url(comp.get('photo_url')) or ebay_photo_url(SOLD_PHOTOS.get(item))
  return {**comp,'photo_url':photo} if photo else comp
 
+def store_owner_phone_sales(payload):
+ with LOCK:
+  prior={field:STATE.get(field,{}) for field in ('phone_market','phone_market_links','phone_fit')}
+  updated=prior.copy()
+  count=phone_sales.save(updated,STATE,payload,__import__(__name__))
+  STATE.update(updated)
+  try: save()
+  except OSError:
+   STATE.update(prior)
+   raise
+ return count
+
 def normalize_comp(r):
  rid=str(r['rule_id']).strip(); date=iso_date(str(r['sold_date'])); status=str(r.get('status','confirmed')).strip().lower(); url=str(r.get('url','')).strip()
  if rid not in {x['id'] for x in RULES}: raise ValueError('Unknown rule: '+rid)
@@ -608,7 +621,10 @@ def refresh_comps():
   count=0
   try:
    if DAILY_COMP_FEED:
-    count+=import_comps(fetch(DAILY_COMP_FEED,robots=False),skip_unrecognized_rules=True)
+    daily_rows=import_comps(fetch(DAILY_COMP_FEED,robots=False),skip_unrecognized_rules=True)
+    count+=daily_rows
+    with LOCK:
+     STATE['comp_refresh'].update(daily_success=now().isoformat(),daily_rows=daily_rows); save()
    if inbox.exists(): count+=import_comps(inbox.read_text(encoding='utf-8-sig'))
    if opts['comps_feed']:
     headers={}; token=os.getenv('FLIPPER_FEED_TOKEN')
@@ -1230,9 +1246,16 @@ class Handler(BaseHTTPRequestHandler):
    try: self.send(vehicle_detail(STATE,q.get('yard',[''])[0],q.get('id',[''])[0]))
    except ValueError as e: self.send({'error':str(e)},code=400)
    except LookupError as e: self.send({'error':str(e)},code=404)
+  elif path=='/api/vehicle-research':
+   self.serve_vehicle_research(STATE)
   elif path=='/api/state': self.send(view())
   elif path=='/api/export': self.send(view(),filename='flipper-snapshot.json')
   else: self.send({'error':'Not found'},code=404)
+ def serve_vehicle_research(self,state):
+  from urllib.parse import parse_qs
+  q=parse_qs(urlparse(self.path).query,keep_blank_values=True)
+  try: self.send(research_list.page(vehicle_pipeline(state),q))
+  except ValueError as e: self.send({'error':str(e)},code=400)
  def do_POST(self):
   try:
    # Hosted handler validates origin before calling this method.
@@ -1256,16 +1279,7 @@ class Handler(BaseHTTPRequestHandler):
      r=normalize_comp(p); output=io.StringIO(); w=csv.DictWriter(output,fieldnames=list(r)); w.writeheader(); w.writerow(r); count=import_comps(output.getvalue())
     log(f'Imported {count} sold comparable(s)')
    elif path=='/api/vehicle-sales':
-    with LOCK:
-     prior={field:STATE.get(field,{}) for field in ('phone_market','phone_market_links','phone_fit')}
-     updated=prior.copy()
-     count=phone_sales.save(updated,STATE,p,__import__(__name__))
-     STATE.update(updated)
-     try: save()
-     except OSError:
-      STATE.update(prior)
-      raise
-    return self.send({'ok':True,'count':count})
+    return self.send({'ok':True,'count':store_owner_phone_sales(p)})
    elif path=='/api/yard-check':
     with LOCK:
      updated={'yard_checks':STATE.get('yard_checks',{})}
