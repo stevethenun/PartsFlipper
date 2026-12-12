@@ -1,8 +1,11 @@
 """Used Parts Flipper — multi-user nationwide sourcing engine. Python 3.10+, no dependencies."""
 import itertools, copy, argparse, csv, gzip, hashlib, datetime as dt, io, json, math, os, re, statistics, threading, time
 from pathlib import Path
+from functools import lru_cache
 import premium
 import sweep
+import vehicle_first
+import phone_sales
 from html.parser import HTMLParser
 from urllib.request import Request, urlopen
 from urllib.parse import urlencode, urlparse
@@ -28,7 +31,7 @@ MAX_SELECTED=6
 DIR_CACHE={}
 DIR_LOCK=threading.Lock()
 PRICE_URL='https://upullrparts.com/part-pricing/'
-DEFAULTS={'origin':os.environ.get('FLIPPER_ORIGIN','Twin Cities, Minnesota, USA'),'budget':300,'tax':7.5,'fee':13.6,'order_fee':.4,'return_reserve':8,'minimum_profit':15,'minimum_roi':40,'max_age':30,'max_per_rule':2,'fresh_comps_days':90,'allow_estimates':True,'confirmed_only':False,'start':'06:30','end':'19:00','out_east':150,'out_rose':150,'between':65,'back_east':150,'back_rose':150,'fuel':45,'admission':3.18,'lunch':30,'interval_hours':6,'monitor':False,'last_entry':'16:30','open':'09:00','close':'17:00','comps_feed':'','trip_date':''}
+DEFAULTS={'origin':os.environ.get('FLIPPER_ORIGIN','Twin Cities, Minnesota, USA'),'budget':300,'tax':7.5,'fee':13.6,'order_fee':.4,'return_reserve':8,'minimum_profit':15,'minimum_roi':40,'max_age':30,'max_per_rule':2,'fresh_comps_days':90,'vehicle_sold_days':60,'allow_estimates':True,'confirmed_only':False,'start':'06:30','end':'19:00','out_east':150,'out_rose':150,'between':65,'back_east':150,'back_rose':150,'fuel':45,'admission':3.18,'lunch':30,'interval_hours':6,'monitor':False,'last_entry':'16:30','open':'09:00','close':'17:00','comps_feed':'','trip_date':''}
 LOCK=threading.RLock(); SCAN=threading.Lock(); RUNNING=False
 
 def load(p): return json.loads(p.read_text(encoding='utf-8'))
@@ -328,12 +331,14 @@ VIN_PATTERN=r'[A-HJ-NPR-Z0-9]{17}'
 YARD_REF_PATTERN=r'YARD-[A-F0-9]{20}'
 
 def vehicle_key(row):
- return row.get('vin') or row.get('inventory_ref','')
+ return vehicle_first.key(row)
 
 def valid_vehicle_key(value):
  return isinstance(value,str) and bool(re.fullmatch(r'(?:'+VIN_PATTERN+'|'+YARD_REF_PATTERN+')',value))
 
 def yard_inventory_ref(row):
+ stock=vehicle_first.stock_key(row)
+ if stock: return stock
  fields=[str(row[name]).strip().upper() for name in ('yard','year','make','model','color','row','added')]
  return 'YARD-'+hashlib.sha256(json.dumps(fields).encode()).hexdigest()[:20].upper()
 
@@ -342,6 +347,8 @@ UAPI_MODEL_ALIASES={('CHEVROLET','SUB150'):'Suburban 1500',('CHEVROLET','SILV15'
 
 def parse_inventory(html,yard):
  p=Tables(); p.feed(html); rows=[]
+ stock_col=next((i for h in p.rows if h and h[0].strip().upper()=='YEAR' for i,k in enumerate(h)
+  if k.strip().upper() in ('STOCK','STOCK #','STOCK ID','STOCK NUMBER','STOCK NO.','LISTING ID')),None)
  for r in p.rows:
   if len(r)<7 or not re.fullmatch(r'\d{4}',r[0]): continue
   vin=r[5].strip().upper()
@@ -353,6 +360,8 @@ def parse_inventory(html,yard):
   model=UAPI_MODEL_ALIASES.get((make.upper(),r[2].upper()),r[2]) if yard=='UAPI Texarkana' else r[2]
   row=dict(yard=yard,year=int(r[0]),make=make,model=model,color=r[3],row=r[4],vin=vin if known else '',
            added=added,source='JunkyardInventory.com')
+  if stock_col is not None and stock_col < len(r) and r[stock_col].strip() not in ('','—','-','N/A'):
+   row['stock_id']=r[stock_col].strip()
   if not known:
    if not model or not r[4] or r[4] in ('—','-'): continue
    row['inventory_ref']=yard_inventory_ref(row)
@@ -372,6 +381,7 @@ def scan_yard(yard):
   p=re.search(r'Page\s+(\d+)\s+of\s+(\d+)\s*[·•]?\s*[\d,]+\s+vehicles total',' '.join(table.text),re.I)
   if p and (int(p[1])!=no or int(p[2])!=pages): raise ValueError('Inventory returned an unexpected page')
   return tuple(vehicle_key(row) for row in rows)
+ for v in rows: v['source_url']=url
  signatures={page_shape(first,rows,1)}
  for page in range(2,pages+1):
   time.sleep(1.1)
@@ -494,9 +504,66 @@ def parse_memphis_prices(html,yard):
  if not set(wanted.values())<=set(rows): raise ValueError('Price catalog incomplete; retained previous snapshot')
  return rows
 
+PAP_MEMPHIS_PRICES='https://enterpriseservice.pullapart.com/partprice/GetPartsTermSearch/17?exact=0'
+
+def vehicle_pap_prices(raw):
+ # Location 17 is Memphis (2955 Farrisview Blvd) in Pull-A-Part’s public location directory.
+ # Use only the website’s displayed standard, fixed unit prices.
+ rows={}; conflicts=set()
+ for row in json.loads(raw):
+  if not row.get('showWeb') or row.get('hasVariablePrice') or row.get('perFoot') or row.get('priceTypeName')!='Standard': continue
+  label=str(row['partname']).strip().upper()
+  pair=[row.get('price'),row.get('corePrice')]
+  if not vehicle_first.money_pair(pair) or pair[0]<=0: continue
+  if label in rows and rows[label]!=pair: conflicts.add(label)
+  rows[label]=pair
+ for label in conflicts: rows.pop(label,None)
+ if len(rows)<10: raise ValueError('Official Memphis price response did not contain a usable catalog')
+ return rows
+
+def vehicle_tabular_prices(html,yard):
+ spec=LOCAL_CATALOGS[yard]
+ if yard=='Pull-A-Part Memphis': return {}
+ p=Tables();p.feed(html);rows={}; conflicts=set()
+ for row in p.rows:
+  label=row[0].strip().upper() if row else ''
+  if not label: continue
+  if yard in TEXARKANA_YARDS:
+   expected,base_col,core_col=spec['columns']
+   if len(row)!=expected: continue
+   if yard=='Pickers Texarkana' and row[4].casefold()!='each': continue
+  else:
+   if len(row)<4: continue
+   base_col,core_col=2,3
+  base=re.fullmatch(r'\$([\d,]+\.\d{2})',row[base_col].strip())
+  core=re.fullmatch(r'\$([\d,]+\.\d{2})',row[core_col].strip())
+  if not base or (not core and row[core_col].strip() not in ('-','—','–')): continue
+  pair=[float(base[1].replace(',','')),float(core[1].replace(',','')) if core else 0.]
+  if label in rows and rows[label]!=pair: conflicts.add(label)
+  rows[label]=pair
+ for label in conflicts: rows.pop(label,None)
+ return rows
+
 def refresh_memphis_prices(yard):
  spec=LOCAL_CATALOGS[yard]
- rows=parse_memphis_prices(fetch(spec['url']),yard)
+ if yard=='Pull-A-Part Memphis':
+  try: expanded=vehicle_pap_prices(fetch(PAP_MEMPHIS_PRICES))
+  except (OSError,ValueError,RuntimeError) as e: log(f'{yard} official catalog: {e}'); expanded={}
+  if expanded:
+   with LOCK:
+    STATE.setdefault('vehicle_yard_prices',{})[yard]={'rows':expanded,'date':now().date().isoformat(),'url':YARDS[yard]['pricing']}
+    mapped={label:expanded[label.strip().upper()] for label in spec['map'].values() if label.strip().upper() in expanded}
+    if mapped: STATE['memphis_price_catalogs'][yard]={'rows':mapped,'date':now().date().isoformat()}
+    save()
+   log(f'{yard}: refreshed {len(expanded)} official published categories')
+   return
+ html=fetch(spec['url'])
+ expanded=vehicle_tabular_prices(html,yard)
+ if expanded:
+  with LOCK:
+   STATE.setdefault('vehicle_yard_prices',{})[yard]={'rows':expanded,'date':now().date().isoformat(),'url':spec['url']}
+   save()
+ rows=parse_memphis_prices(html,yard)
  with LOCK:
   STATE['memphis_price_catalogs'][yard]={'rows':rows,'date':now().date().isoformat()}
   save()
@@ -597,11 +664,17 @@ def refresh(only_yards=None, manual=False, release_key=None):
      except Exception as e: log(f'{yard} pricing: {e}; last catalog retained')
    try:
     if not set(targets)&set(LEGACY_YARDS): raise LookupError('No Minnesota yard selected for this scan')
-    prices=parse_prices(fetch(PRICE_URL))
-    with LOCK: STATE['prices'].update(prices); STATE['pricing_status']=f'{len(prices)} labels refreshed {now().isoformat(timespec="minutes")}'; save()
+    html=fetch(PRICE_URL); prices=parse_prices(html)
+    try: wide=vehicle_first.read_mn_prices(html)
+    except ValueError: wide={}
+    with LOCK:
+     for y in (set(targets)&set(LEGACY_YARDS) if wide else []):
+      STATE.setdefault('vehicle_yard_prices',{})[y]={'rows':wide,'url':PRICE_URL,'date':now().date().isoformat()}
+     STATE['prices'].update(prices); STATE['pricing_status']=f'{len(prices)} labels refreshed {now().isoformat(timespec="minutes")}'; save()
     log(f'Updated {len(prices)} catalog prices')
    except LookupError: pass
    except Exception as e: log('Pricing refresh: '+str(e))
+   request_vehicle_profiles()
   else: log('Inventory monitoring disabled in settings; no website requests')
   request_comp_refresh()
  finally: RUNNING=False; SCAN.release()
@@ -620,11 +693,15 @@ def scheduler():
   except Exception as e: log('Scheduler: '+str(e))
   time.sleep(20)
 
+@lru_cache(maxsize=512)
+def legacy_model_pattern(model):
+ return re.compile(r'(?<![A-Z0-9])(?:'+ '|'.join(re.escape(m) for m in model.split('|')) + r')(?![A-Z0-9])')
+
 def match(v,r):
  if not r['years'][0]<=v['year']<=r['years'][1]: return False
  if r['model']=='*': return True
  text=' '.join([v.get('make',''),v['model'],v.get('_decoded_identity','')]).upper()
- return any(re.search(r'(?<![A-Z0-9])'+re.escape(m)+r'(?![A-Z0-9])',text) for m in r['model'].split('|'))
+ return bool(legacy_model_pattern(r['model']).search(text))
 
 def sold_link(q): return 'https://www.ebay.com/sch/i.html?'+urlencode({'_nkw':q,'LH_Sold':1,'LH_Complete':1,'_sop':13})
 def age(date,day): return (day-dt.date.fromisoformat(date)).days
@@ -660,6 +737,13 @@ def record_yard_check(target,state,p):
   if settings.get('trip_date') and not any(o['id']==key for o in rows):
    rows=opportunities(settings,donor_state)
   row=next((o for o in rows if o['id']==key),None)
+  if row is None and vehicles:
+   pipe=vehicle_pipeline(state,settings)
+   v=pipe.by_id.get(vin)
+   if v and v['yard']==yard and not v.get('yard_conflict'):
+    part=next((x for x in pipe.catalog_rows(v) if x['id']==key),None)
+    if part:
+     row={**v,**part,'vehicle':vehicle_first.label(v)}
   if row is None: raise ValueError('This target changed. Reload the trip and try again.')
   check_key=yard+'|'+vin if result=='car_gone' else key
   # Retain earlier part checks in case a whole-car check is later undone.
@@ -679,7 +763,7 @@ def opportunities(s, state=None, donor_lookup=False):
   days=age(v['added'],day)
   if days<0 or days>s['max_age']: continue
   for r in RULES:
-   if r.get('premium'): continue
+   if r.get('premium') or r['id']=='generic-manual': continue
    if not match(v,r): continue
    comps=[c for c in state['comps'] if c['rule_id']==r['id'] and not (r.get('local_only')) and 0<=age(c['sold_date'],day)<=s['fresh_comps_days']]
    confirmed=[c for c in comps if c['status']=='confirmed']; displayed=[c for c in comps if c['status']=='displayed']; usable=confirmed or displayed
@@ -871,6 +955,7 @@ def yard_list_opportunities(s,state):
  # Lifting evidence filters here does not lift them for priced picks or routes.
  settings=yard_list_settings(s)
  strict=opportunities(settings,state,donor_lookup=True)
+ if not settings['confirmed_only'] and settings['allow_estimates']: return strict
  known={o['id'] for o in strict}
  broad={**settings,'confirmed_only':False,'allow_estimates':True}
  for row in opportunities(broad,state,donor_lookup=True):
@@ -993,6 +1078,50 @@ def day_market(s,state,ops,route,status):
          'discoveries':discoveries[:6],'market_checked':market['market_checked'],
          'market_jobs':market['completed_jobs'],'yards':yards,'unverified_yards':unverified}
 
+VIN_PROFILE_LOCK=threading.Lock()
+
+def request_vehicle_profiles():
+ # Piggyback on an authorized inventory refresh, not a page load or a new
+ # scheduler. At most 300 missing/outdated VINs, six official batch calls.
+ if VIN_PROFILE_LOCK.locked(): return
+ def worker():
+  if not VIN_PROFILE_LOCK.acquire(blocking=False): return
+  try:
+   import vehicle_profiles
+   path=DATA/'vehicle_profiles.json'
+   with LOCK:
+    rows=list(STATE['vehicles'])
+    live={v.get('vin') for v in rows if v.get('vin')}
+   previous=load(path) if path.exists() else {}
+   cached={v:item for v,item in previous.items() if v in live}
+   enriched,errors=vehicle_profiles.enrich(rows,cached,limit=300)
+   if enriched!=previous:
+    stage=path.with_suffix('.worker.tmp')
+    stage.write_text(json.dumps(enriched),encoding='utf-8');stage.replace(path)
+   if errors: log(f'VIN profile check incomplete ({len(errors)} batch errors); existing profiles kept')
+  except (OSError,ValueError,TypeError,AttributeError) as e:
+   log('VIN profile refresh did not finish; saved cache retained: '+str(e)[:180])
+  finally: VIN_PROFILE_LOCK.release()
+ threading.Thread(target=worker,daemon=True).start()
+
+def vehicle_pipeline(state,settings=None):
+ # New local research/identity data are read from persistent files, no sold
+ # lookups or VIN decodes are performed by a page load.
+ scoped=dict(state)
+ for filename,field,nested in [('vehicle_profiles.json','vehicle_profiles',None),
+                               ('vehicle_research.json','vehicle_market','market')]:
+  f=DATA/filename
+  if f.is_file() and f.stat().st_size<8_000_000:
+   try:
+    value=load(f)
+    scoped[field]=value.get(nested,{}) if nested else value
+   except (OSError,ValueError,AttributeError): pass
+ return vehicle_first.Pipeline(scoped,settings or region_settings(state['settings']),__import__(__name__))
+
+def vehicle_detail(state,yard,ident):
+ if not valid_vehicle_key(ident): raise ValueError('Choose a valid yard listing.')
+ return vehicle_pipeline(state).donor(yard,ident)
+
 def view(state=None):
  state=STATE if state is None else state
  with LOCK:
@@ -1010,7 +1139,7 @@ def view(state=None):
   ops+= [o for o in route_ops if o['id'] not in by_id]
   status={y:state['status'].get(y,{'state':'Awaiting first scan','count':0,'last_success':''}) for y in s['selected_yards'] if y in YARDS}
   catalog={y:{**v,'options':yard_option(s,y)} for y,v in YARDS.items() if y in selected}
-  return {'yard_checks':list(state.get('yard_checks',{}).values()),'trip_readiness':trip_readiness(s,route_ops,status,p),'yard_picklist':yard_picklist(s,[o for o in ops if o['id'] in by_id],status),'day_market':day_market(s,state,route_ops,p,status),'comp_refresh':{**state.get('comp_refresh',{}),'configured':bool(DAILY_COMP_FEED or STATE['settings']['comps_feed'] or (DATA/'sold_comps.csv').exists()),'running':COMP_LOCK.locked()},'trip_cities':TRIP_CITIES,'settings':s,'vehicles':vehicles,'opportunities':ops,'premium_watchlist':premium_watchlist(s,state,dt.date.fromisoformat(s['trip_date']) if s['trip_date'] else now().date()),'plan':p,'status':status,'catalog':catalog,'local_price_catalogs':{y:{'url':LOCAL_CATALOGS[y]['url'],'date':state.get('memphis_price_catalogs',{}).get(y,{}).get('date',LOCAL_CATALOGS[y]['date']),'mapped_rules':len(LOCAL_CATALOGS[y]['map'])} for y in selected if y in LOCAL_CATALOGS},'states':STATE_NAMES,'pricekeys':sorted({r['pricekey'] for r in RULES}),'pricing_status':state['pricing_status'] if selected&set(LEGACY_YARDS) else 'Published local catalog references with core included when mapped. Unmatched parts require local prices. Check official checkout fees.','log':state['log'][:30],'running':RUNNING,'last_scan':state['scan_at'],'comps':state['comps'],'rules':RULES,'ledger':state['ledger'],'today':now().date().isoformat(),'sources':{**{k:v['url'] for k,v in catalog.items()},'directory':DIRECTORY+'/locations','official_inventory':'https://upullrparts.com/inventory/' if selected&set(LEGACY_YARDS) else '', 'pricing':PRICE_URL if selected&set(LEGACY_YARDS) else ''}}
+  return {'vehicle_first':vehicle_pipeline(state,s).summary(),'yard_checks':list(state.get('yard_checks',{}).values()),'trip_readiness':trip_readiness(s,route_ops,status,p),'yard_picklist':yard_picklist(s,[o for o in ops if o['id'] in by_id],status),'day_market':day_market(s,state,route_ops,p,status),'comp_refresh':{**state.get('comp_refresh',{}),'configured':bool(DAILY_COMP_FEED or STATE['settings']['comps_feed'] or (DATA/'sold_comps.csv').exists()),'running':COMP_LOCK.locked()},'trip_cities':TRIP_CITIES,'settings':s,'vehicles':vehicles,'opportunities':ops,'premium_watchlist':premium_watchlist(s,state,dt.date.fromisoformat(s['trip_date']) if s['trip_date'] else now().date()),'plan':p,'status':status,'catalog':catalog,'local_price_catalogs':{y:{'url':LOCAL_CATALOGS[y]['url'],'date':state.get('memphis_price_catalogs',{}).get(y,{}).get('date',LOCAL_CATALOGS[y]['date']),'mapped_rules':len(LOCAL_CATALOGS[y]['map'])} for y in selected if y in LOCAL_CATALOGS},'states':STATE_NAMES,'pricekeys':sorted({r['pricekey'] for r in RULES}),'pricing_status':state['pricing_status'] if selected&set(LEGACY_YARDS) else 'Published local catalog references with core included when mapped. Unmatched parts require local prices. Check official checkout fees.','log':state['log'][:30],'running':RUNNING,'last_scan':state['scan_at'],'comps':state['comps'],'rules':RULES,'ledger':state['ledger'],'today':now().date().isoformat(),'sources':{**{k:v['url'] for k,v in catalog.items()},'directory':DIRECTORY+'/locations','official_inventory':'https://upullrparts.com/inventory/' if selected&set(LEGACY_YARDS) else '', 'pricing':PRICE_URL if selected&set(LEGACY_YARDS) else ''}}
 
 def sweep_view(state, findings_only=False):
  s=region_settings(state['settings'])
@@ -1061,7 +1190,7 @@ def validated_settings(p, current):
     if not isinstance(v,bool): raise ValueError('Boolean required: '+k)
     s[k]=v
    elif isinstance(DEFAULTS[k],(float,int)):
-    ranges={'interval_hours':(1,168),'tax':(0,30),'fee':(0,50),'return_reserve':(0,50),'max_age':(1,3650),'max_per_rule':(1,20),'fresh_comps_days':(1,1095),'minimum_roi':(0,1000),'budget':(0,50000),'minimum_profit':(0,5000)}
+    ranges={'interval_hours':(1,168),'tax':(0,30),'fee':(0,50),'return_reserve':(0,50),'max_age':(1,3650),'max_per_rule':(1,20),'fresh_comps_days':(1,1095),'vehicle_sold_days':(60,90),'minimum_roi':(0,1000),'budget':(0,50000),'minimum_profit':(0,5000)}
     n=valid_number(v,*ranges.get(k,(0,2000))); s[k]=int(n) if isinstance(DEFAULTS[k],int) else n
    else: s[k]=str(v)[:1000]
   for k in ('start','end','open','close','last_entry'):
@@ -1095,6 +1224,12 @@ class Handler(BaseHTTPRequestHandler):
   elif path in ('/manifest.webmanifest','/sw.js','/icon-192.png','/icon-512.png','/apple-touch-icon.png'):
    types={'.webmanifest':'application/manifest+json','.js':'application/javascript; charset=utf-8','.png':'image/png'}
    f=ROOT/path.lstrip('/'); self.send(f.read_bytes(),types[f.suffix])
+  elif path=='/api/vehicle-parts':
+   from urllib.parse import parse_qs
+   q=parse_qs(urlparse(self.path).query)
+   try: self.send(vehicle_detail(STATE,q.get('yard',[''])[0],q.get('id',[''])[0]))
+   except ValueError as e: self.send({'error':str(e)},code=400)
+   except LookupError as e: self.send({'error':str(e)},code=404)
   elif path=='/api/state': self.send(view())
   elif path=='/api/export': self.send(view(),filename='flipper-snapshot.json')
   else: self.send({'error':'Not found'},code=404)
@@ -1120,6 +1255,17 @@ class Handler(BaseHTTPRequestHandler):
     else:
      r=normalize_comp(p); output=io.StringIO(); w=csv.DictWriter(output,fieldnames=list(r)); w.writeheader(); w.writerow(r); count=import_comps(output.getvalue())
     log(f'Imported {count} sold comparable(s)')
+   elif path=='/api/vehicle-sales':
+    with LOCK:
+     prior={field:STATE.get(field,{}) for field in ('phone_market','phone_market_links','phone_fit')}
+     updated=prior.copy()
+     count=phone_sales.save(updated,STATE,p,__import__(__name__))
+     STATE.update(updated)
+     try: save()
+     except OSError:
+      STATE.update(prior)
+      raise
+    return self.send({'ok':True,'count':count})
    elif path=='/api/yard-check':
     with LOCK:
      updated={'yard_checks':STATE.get('yard_checks',{})}

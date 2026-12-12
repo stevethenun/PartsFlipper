@@ -48,7 +48,7 @@ def merged_state(user):
  def key(r): return (r['rule_id'],r['url'].split('?')[0].rstrip('/')) if r['url'] else (r['rule_id'],r['sold_date'],r['price'],r['notes'])
  comps={key(r):r for r in shared['comps']}
  comps.update({key(r):r for r in profile['comps']})
- return {**shared,'settings':settings,'picks':profile['picks'],'yard_checks':profile.get('yard_checks',{}),'ledger':profile['ledger'],'comps':list(comps.values()),'log':[]}
+ return {**shared,'settings':settings,'picks':profile['picks'],'yard_checks':profile.get('yard_checks',{}),'ledger':profile['ledger'],'comps':list(comps.values()),'phone_market':profile.get('phone_market',{}),'phone_market_links':profile.get('phone_market_links',{}),'phone_fit':profile.get('phone_fit',{}),'log':[]}
 
 def revoke(user):
  for token,session in list(SESSIONS.items()):
@@ -111,6 +111,15 @@ class Hosted(app.Handler):
   if not self.authenticated():
    if path.startswith('/api/'): return self.send({'error':'Sign in required'},code=401)
    return self.redirect('/login')
+  if path=='/api/vehicle-parts':
+   query=parse_qs(urlparse(self.path).query)
+   with AUTH_LOCK:
+    user=self.user()
+    if user is None: return self.send({'error':'Sign in required'},code=401)
+    state=merged_state(user)
+   try: return self.send(app.vehicle_detail(state,query.get('yard',[''])[0],query.get('id',[''])[0]))
+   except ValueError as e: return self.send({'error':str(e)},code=400)
+   except LookupError as e: return self.send({'error':str(e)},code=404)
   if path=='/api/donor':
    query=parse_qs(urlparse(self.path).query)
    vin=query.get('vin',[''])[0].strip().upper()
@@ -137,7 +146,6 @@ class Hosted(app.Handler):
    if path=='/account': return self.send(account_html(user),'text/html; charset=utf-8')
    if path=='/api/sweep': return self.send(app.sweep_view(merged_state(user)))
    if path in ('/api/state','/api/export'):
-    if path=='/api/state': app.request_comp_refresh()
     data=app.view(merged_state(user)); data['account']={'username':USERNAME if user==OWNER else ACCOUNTS[user]['name'],'owner':user==OWNER}
     return self.send(data,filename='flipper-snapshot.json' if path=='/api/export' else None)
   return super().do_GET()
@@ -226,6 +234,8 @@ class Hosted(app.Handler):
    if path=='/api/settings':
     if GLOBAL_KEYS.intersection(p): return self.send({'error':'Shared scanner settings are owner-only'},code=403)
     profile['settings']=app.validated_settings(p,profile['settings'])
+   elif path=='/api/vehicle-sales':
+    app.phone_sales.save(profile,merged_state(user),p,app)
    elif path=='/api/yard-check':
     app.record_yard_check(profile,merged_state(user),p)
    elif path=='/api/pick':
